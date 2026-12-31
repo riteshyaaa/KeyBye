@@ -1,0 +1,427 @@
+#![windows_subsystem = "windows"]
+mod audio;
+mod widget;
+use serde::{Deserialize, Serialize};
+use std::{
+    fs,
+    path::PathBuf,
+    sync::{
+        Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+};
+use tauri::{
+    AppHandle, Emitter, Manager,
+    menu::{Menu, MenuItem},
+    tray::TrayIconBuilder,
+};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+use typeless_engine::{Tiny, catalog, for_language, vad};
+use typeless_target as platform;
+
+#[derive(Serialize, Deserialize, Clone, PartialEq)]
+struct Prefs {
+    language: String,
+    device: String,
+    shortcut: String,
+    hold: bool,
+    terms: String,
+    dark: bool,
+    enabled: bool,
+    #[serde(default)]
+    note_key: String,
+    startup: bool,
+}
+
+impl Default for Prefs {
+    fn default() -> Self {
+        Self {
+            language: "en".into(),
+            device: String::new(),
+            shortcut: "Ctrl+Alt+D".into(),
+            hold: false,
+            terms: String::new(),
+            dark: false,
+            enabled: false,
+            note_key: String::new(),
+            startup: false,
+        }
+    }
+}
+
+#[derive(Default)]
+struct State {
+    prefs: Mutex<Prefs>,
+    engine: Mutex<Tiny>,
+    busy: AtomicBool,
+    stop: AtomicBool,
+    downloading: AtomicBool,
+    dock: Mutex<widget::Dock>,
+    hotkey_hold: AtomicBool,
+    configuring: AtomicBool,
+    terminal: Mutex<Option<(usize, std::sync::mpsc::Sender<bool>)>>,
+}
+
+#[tauri::command]
+fn desktop_env() -> &'static str {
+    #[cfg(target_os = "linux")]
+    if !platform::x11_session() {
+        return "wayland";
+    }
+    std::env::consts::OS
+}
+
+fn startup(_app: &AppHandle, enable: bool) -> anyhow::Result<()> {
+    #[cfg(windows)]
+    {
+        platform::startup(enable)
+    }
+    #[cfg(not(windows))]
+    {
+        use tauri_plugin_autostart::ManagerExt;
+        let manager = _app.autolaunch();
+        if enable {
+            manager.enable()?
+        } else {
+            manager.disable()?
+        }
+        Ok(())
+    }
+}
+
+fn root(app: &AppHandle) -> PathBuf {
+    std::env::var_os("TYPELESS_MODELS")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            app.path()
+                .app_local_data_dir()
+                .expect("Local app data unavailable")
+                .join("models")
+        })
+}
+fn settings(app: &AppHandle) -> PathBuf {
+    std::env::var_os("TYPELESS_CONFIG_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            app.path()
+                .app_local_data_dir()
+                .expect("Local app data unavailable")
+        })
+        .join("settings.json")
+}
+
+fn show(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
+fn notify(app: &AppHandle, msg: &str) {
+    let _ = app.emit_to("main", "notice", msg);
+    let _ = app.emit_to("meter", "problem", msg);
+}
+
+fn shortcuts(p: &Prefs) -> Vec<&str> {
+    let mut keys = Vec::new();
+    if p.enabled {
+        keys.push(p.shortcut.as_str());
+    }
+    if !p.note_key.is_empty() {
+        keys.push(p.note_key.as_str());
+    }
+    keys
+}
+
+fn matches_key(value: &str, key: &tauri_plugin_global_shortcut::Shortcut) -> bool {
+    !value.is_empty()
+        && value
+            .parse::<tauri_plugin_global_shortcut::Shortcut>()
+            .as_ref()
+            .ok()
+            == Some(key)
+}
+
+#[tauri::command]
+fn preferences(app: AppHandle) -> Prefs {
+    app.state::<State>().prefs.lock().unwrap().clone()
+}
+
+#[tauri::command]
+async fn configure(app: AppHandle, prefs: Prefs) -> Result<(), String> {
+    let state = app.state::<State>();
+    if state.configuring.swap(true, Ordering::AcqRel) {
+        return Err("Already saving preferences".into());
+    }
+    let result = save_preferences(&app, prefs);
+    state.configuring.store(false, Ordering::Release);
+    result
+}
+
+fn save_preferences(app: &AppHandle, prefs: Prefs) -> Result<(), String> {
+    let state = app.state::<State>();
+    if state.busy.load(Ordering::Acquire) {
+        return Err("Stop recording first".into());
+    }
+    if prefs.terms.len() > 32768
+        || prefs.terms.lines().count() > 512
+        || prefs.terms.lines().any(|s| s.len() > 256)
+    {
+        return Err("Use up to 512 phrases, 256 bytes per phrase and 32 KiB total.".into());
+    }
+    let pack = for_language(&prefs.language).map_err(|e| e.to_string())?;
+    if prefs.enabled || !prefs.note_key.is_empty() {
+        if desktop_env() == "wayland" {
+            return Err("Use Record here under Wayland".into());
+        }
+        for file in [vad(), pack] {
+            file.verify(&root(app).join(file.file))
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    let old = preferences(app.clone());
+    if !prefs.note_key.is_empty() {
+        let letter = prefs.note_key.strip_prefix("Ctrl+Alt+Shift+").unwrap_or("");
+        if letter.len() != 1 || !letter.as_bytes()[0].is_ascii_uppercase() {
+            return Err("Invalid note shortcut".into());
+        }
+    }
+    let keys: Vec<_> = prefs.shortcut.split('+').collect();
+    if keys.len() != 3
+        || !matches!(keys[0], "Ctrl" | "Alt")
+        || !matches!(keys[1], "Alt" | "Shift")
+        || keys[0] == keys[1]
+        || keys[2].len() != 1
+        || !keys[2].as_bytes()[0].is_ascii_uppercase()
+    {
+        return Err("Choose two modifiers and a letter".into());
+    }
+    let previous = shortcuts(&old);
+    let next = shortcuts(&prefs);
+    let mut added: Vec<&str> = vec![];
+    for &key in next.iter().filter(|k| !previous.contains(k)) {
+        if let Err(e) = app.global_shortcut().register(key) {
+            for k in added {
+                let _ = app.global_shortcut().unregister(k);
+            }
+            return Err(format!("Shortcut unavailable. {e}"));
+        }
+        added.push(key);
+    }
+    let save = || -> anyhow::Result<()> {
+        let path = settings(app);
+        fs::create_dir_all(path.parent().unwrap())?;
+        let tmp = path.with_extension("tmp");
+        fs::write(&tmp, serde_json::to_vec_pretty(&prefs)?)?;
+        if old.startup != prefs.startup {
+            startup(app, prefs.startup)?;
+        }
+        if let Err(e) = fs::rename(tmp, path) {
+            if old.startup != prefs.startup {
+                let _ = startup(app, old.startup);
+            }
+            return Err(e.into());
+        }
+        Ok(())
+    };
+    if let Err(e) = save() {
+        for k in added {
+            let _ = app.global_shortcut().unregister(k);
+        }
+        return Err(e.to_string());
+    }
+    for &key in previous.iter().filter(|k| !next.contains(k)) {
+        let _ = app.global_shortcut().unregister(key);
+    }
+    *state.prefs.lock().unwrap() = prefs;
+    let _ = app.emit_to("meter", "bindings-changed", ());
+    Ok(())
+}
+
+#[tauri::command]
+async fn devices() -> Result<Vec<String>, String> {
+    typeless_capture::devices().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn packs(app: AppHandle) -> Vec<(String, String, u64, bool)> {
+    let dir = root(&app);
+    let speech = vad().verify(&dir.join(vad().file)).is_ok();
+    catalog()
+        .skip(1)
+        .map(|p| {
+            (
+                p.name.into(),
+                p.codes.into(),
+                p.size,
+                speech && p.verify(&dir.join(p.file)).is_ok(),
+            )
+        })
+        .collect()
+}
+
+#[tauri::command]
+async fn download(app: AppHandle, language: String) -> Result<(), String> {
+    let pack = for_language(&language).map_err(|e| e.to_string())?;
+    let state = app.state::<State>();
+    if state.downloading.swap(true, Ordering::AcqRel) {
+        return Err("A download is already running".into());
+    }
+    let dir = root(&app);
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        for p in [vad(), pack] {
+            typeless_download::fetch(&dir, p)?;
+        }
+        Ok::<_, anyhow::Error>(())
+    })
+    .await;
+    state.downloading.store(false, Ordering::Release);
+    res.map_err(|e| e.to_string())?.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn record(app: AppHandle, test: bool) {
+    audio::toggle(
+        &app,
+        if test {
+            audio::Origin::Test
+        } else {
+            audio::Origin::Main
+        },
+    )
+}
+
+#[tauri::command]
+fn stop(app: AppHandle) {
+    app.state::<State>().stop.store(true, Ordering::Release)
+}
+
+fn main() {
+    let builder = tauri::Builder::default().manage(State::default());
+    #[cfg(not(windows))]
+    let builder = builder.plugin(tauri_plugin_autostart::init(
+        tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+        Some(vec!["--tray"]),
+    ));
+    let builder = if desktop_env() == "wayland" {
+        builder
+    } else {
+        builder.plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, shortcut, event| {
+                    let p = preferences(app.clone());
+                    if matches_key(&p.note_key, shortcut) {
+                        if event.state == ShortcutState::Pressed {
+                            audio::toggle(app, audio::Origin::Note)
+                        }
+                        return;
+                    }
+                    if !p.enabled || !matches_key(&p.shortcut, shortcut) {
+                        return;
+                    }
+                    if event.state == ShortcutState::Pressed {
+                        audio::toggle(app, audio::Origin::Shortcut)
+                    } else if app.state::<State>().hotkey_hold.load(Ordering::Acquire) {
+                        stop(app.clone());
+                    }
+                })
+                .build(),
+        )
+    };
+    builder
+        .setup(|app| {
+            let handle = app.handle();
+            let mut p: Prefs = fs::read(settings(handle))
+                .ok()
+                .and_then(|data| serde_json::from_slice(&data).ok())
+                .unwrap_or_default();
+            if desktop_env() == "wayland" {
+                p.enabled = false;
+                p.note_key.clear();
+            }
+            if p.enabled
+                && handle
+                    .global_shortcut()
+                    .register(p.shortcut.as_str())
+                    .is_err()
+            {
+                p.enabled = false;
+            }
+            if !p.note_key.is_empty()
+                && handle
+                    .global_shortcut()
+                    .register(p.note_key.as_str())
+                    .is_err()
+            {
+                p.note_key.clear();
+            }
+            *handle.state::<State>().prefs.lock().unwrap() = p;
+            *handle.state::<State>().dock.lock().unwrap() = widget::load(handle);
+            let widget = handle
+                .config()
+                .app
+                .windows
+                .iter()
+                .find(|w| w.label == "meter")
+                .expect("Missing widget");
+            tauri::WebviewWindowBuilder::from_config(handle, widget)?.build()?;
+            // Never let the webview read temporary defaults before registration.
+            let mut config = handle
+                .config()
+                .app
+                .windows
+                .iter()
+                .find(|w| w.label == "main")
+                .expect("Missing main window")
+                .clone();
+            config.visible = !(std::env::args().any(|arg| arg == "--tray")
+                && preferences(handle.clone()).enabled);
+            tauri::WebviewWindowBuilder::from_config(handle, &config)?.build()?;
+            let open = MenuItem::with_id(app, "open", "Open Typeless", true, None::<&str>)?;
+            let stop_item = MenuItem::with_id(app, "stop", "Stop recording", true, None::<&str>)?;
+            let reset =
+                MenuItem::with_id(app, "reset", "Reset widget position", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&open, &stop_item, &reset, &quit])?;
+            TrayIconBuilder::new()
+                .icon(app.default_window_icon().unwrap().clone())
+                .menu(&menu)
+                .tooltip("Typeless")
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "open" => show(app),
+                    "stop" => stop(app.clone()),
+                    "reset" => {
+                        let _ = app.emit_to("meter", "reset-dock", ());
+                    }
+                    "quit" => app.exit(0),
+                    _ => {}
+                })
+                .build(app)?;
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if window.label() == "main"
+                && let tauri::WindowEvent::CloseRequested { api, .. } = event
+            {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            desktop_env,
+            widget::widget_layout,
+            widget::widget_start,
+            widget::widget_open,
+            audio::terminal_response,
+            preferences,
+            configure,
+            devices,
+            packs,
+            download,
+            record,
+            stop
+        ])
+        .run(tauri::generate_context!())
+        .expect("Unable to start Typeless");
+}
