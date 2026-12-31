@@ -3,35 +3,6 @@ use anyhow::{Context, Result, ensure};
 use std::time::{Duration, Instant};
 use typeless_engine::Recognizer;
 
-#[tauri::command]
-pub fn terminal_response(window: tauri::WebviewWindow, id: usize, insert: bool) {
-    if window.label() != "meter" {
-        return;
-    }
-    let state = window.state::<State>();
-    let mut request = state.terminal.lock().unwrap();
-    if request.as_ref().is_some_and(|(pending, _)| *pending == id)
-        && let Some((_, tx)) = request.take()
-    {
-        let _ = tx.send(insert);
-    }
-}
-
-#[cfg(windows)]
-fn confirm_terminal(app: &AppHandle) -> bool {
-    use std::sync::atomic::AtomicUsize;
-    static NEXT: AtomicUsize = AtomicUsize::new(1);
-    let id = NEXT.fetch_add(1, Ordering::Relaxed);
-    let state = app.state::<State>();
-    let (tx, rx) = std::sync::mpsc::channel();
-    *state.terminal.lock().unwrap() = Some((id, tx));
-    // Audio capture has ended. Keep the original UIA objects on this worker.
-    let accepted = app.emit_to("meter", "terminal-confirm", id).is_ok()
-        && rx.recv_timeout(Duration::from_secs(15)).unwrap_or(false);
-    state.terminal.lock().unwrap().take();
-    accepted
-}
-
 #[derive(Clone, Copy, PartialEq)]
 pub enum Origin {
     Main,
@@ -158,15 +129,6 @@ fn run(app: &AppHandle, window: Option<isize>, origin: Origin) -> Result<&'stati
             "No speech detected. Check your microphone and language."
         );
         if let Some(t) = target {
-            #[cfg(windows)]
-            if t.is_terminal() && (t.validate().is_err() || !confirm_terminal(app)) {
-                app.emit_to(
-                    "main",
-                    "result",
-                    (&text, ms, "Terminal typing skipped. Review your draft."),
-                )?;
-                return Ok("review");
-            }
             if let Err(e) = t.insert(&text) {
                 app.emit_to(
                     "main",
@@ -226,7 +188,7 @@ fn capture_audio(
     let mut max_level = 0.0f32;
     let mut last_visibility_check = start;
     let state = app.state::<State>();
-    let count = typeless_capture::record(
+    let count = typeless_capture::record_preferred(
         (!prefs.device.is_empty()).then_some(prefs.device.as_str()),
         || {
             state.stop.load(Ordering::Acquire)
@@ -242,6 +204,9 @@ fn capture_audio(
                     }
                 }
                 || (test && start.elapsed() >= Duration::from_secs(5))
+        },
+        |device| {
+            let _ = app.emit_to("main", "active-input", device);
         },
         |pcm| {
             if !opened && !pcm.is_empty() {

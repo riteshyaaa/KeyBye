@@ -33,7 +33,7 @@ The Windows release build passed ten Rust tests with `--include-ignored`, includ
 
 ### Windows Terminal
 
-Built the release check_target example and ran `scripts/check-terminal.ps1`. A dedicated Windows Terminal instance using the alternate screen buffer received the exact multilingual test phrase, including the supplementary Unicode character, with no Enter event. A separate normal-buffer check also passed. The terminal test exercises target capture, revalidation and Unicode input. It does not start a microphone or send text to a live Codex session. Test the confirmation by dictating into a non-sensitive prompt, choosing **Insert** and verifying the text remains unsubmitted. Repeat with **Keep draft**, timeout, a selection and a tab change.
+Built the release check_target example and ran `scripts/check-terminal.ps1`. A dedicated Windows Terminal instance using the alternate screen buffer received the exact multilingual test phrase, including the supplementary Unicode character, with no Enter event. A separate normal-buffer check also passed. The terminal test exercises target capture, revalidation and Unicode input. It does not start a microphone or send text to a live Codex session. For a manual check, dictate into a disposable prompt and verify that text appears automatically and stays unsubmitted. Repeat with a selection and a tab change to check that insertion is blocked.
 
 ## Phase 3 — native verification required
 

@@ -36,9 +36,7 @@ Hover over the green handle halfway down the right screen edge. Drag the striped
 
 ### Codex CLI in Windows Terminal
 
-Focus the prompt, clear any selected terminal text, then start and stop dictation as usual. Click **Insert** on the floating widget after checking that the prompt accepts ordinary text. Review the result before pressing Enter yourself. The widget never submits a command. **Keep draft** or a 15-second timeout sends the transcript to Typeless for manual review.
-
-Windows Terminal can report password prompts as ordinary terminal text. Never dictate at a secret prompt. The extra confirmation applies to Windows Terminal only. Other terminal emulators and embedded consoles may require Voice note.
+Focus the prompt, clear any selected terminal text, then start and stop dictation as usual. Typeless types the result directly into the focused prompt. Press Enter yourself to submit it. If the target changes, open the local draft to review the text. Other terminal emulators and embedded consoles may require Voice note.
 
 ## Command line
 

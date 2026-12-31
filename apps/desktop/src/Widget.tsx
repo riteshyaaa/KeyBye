@@ -111,7 +111,6 @@ export function Widget() {
   const [origin, source] = useState("");
   const [done, finish] = useState("");
   const [problem, warn] = useState("");
-  const [terminal, confirmTerminal] = useState<number>();
   const [dragging, drag] = useState(false);
   const grip = useRef<{ x: number; y: number; moving: boolean } | null>(null);
   const held = useRef<number | null>(null);
@@ -122,9 +121,7 @@ export function Widget() {
   const active = phase !== "idle";
   const review = ["note", "review", "draft"].includes(done);
   const shape: Shape = active
-    ? terminal
-      ? "problem"
-      : "live"
+    ? "live"
     : problem
       ? "problem"
       : done
@@ -156,7 +153,6 @@ export function Widget() {
     fade(false);
     finish("");
     warn("");
-    confirmTerminal(undefined);
   }
   useEffect(() => {
     const refresh = () =>
@@ -174,7 +170,6 @@ export function Widget() {
         void layout("reset").then(() => layout(next));
       }),
       listen<string>("origin", (e) => source(e.payload)),
-      listen<number>("terminal-confirm", (e) => confirmTerminal(e.payload)),
       listen<string>("phase", (e) => {
         if (e.payload === "idle") return;
         collapse();
@@ -206,10 +201,6 @@ export function Widget() {
     return () => clearTimeout(id);
   }, [done, problem, review]);
   const stop = () => invoke("stop").catch((e) => warn(String(e)));
-  const answer = (insert: boolean) =>
-    invoke("terminal_response", { id: terminal, insert }).catch((e) =>
-      warn(String(e)),
-    );
   function start(note: boolean) {
     clearHint();
     void invoke("widget_start", { note }).catch((e) => warn(String(e)));
@@ -300,19 +291,7 @@ export function Widget() {
     >
       <div className="rail">
         <div className="puck">
-          {terminal ? (
-            <div className="dock-error" role="status">
-              <CircleAlert size={16} />
-              <div>
-                <strong>Insert into terminal?</strong>
-                <div>
-                  Check it isn’t a password prompt. Enter stays untouched.
-                </div>
-                <button onClick={() => answer(true)}>Insert</button>
-                <button onClick={() => answer(false)}>Keep draft</button>
-              </div>
-            </div>
-          ) : active ? (
+          {active ? (
             <div className="dock-live">
               {phase === "listening" ? (
                 <>

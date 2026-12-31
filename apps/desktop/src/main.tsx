@@ -55,6 +55,7 @@ function App() {
     [fetching, fetch] = useState(""),
     [saving, busy] = useState(false);
   const [system, setSystem] = useState("");
+  const [activeInput, setActiveInput] = useState("");
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => {
     body.current?.scrollTo(0, 0);
@@ -63,10 +64,12 @@ function App() {
   const refresh = () => invoke<Pack[]>("packs").then(setPacks).catch(error);
   useEffect(() => {
     const listeners = [
+      listen<string>("active-input", (e) => setActiveInput(e.payload)),
       listen<string>("phase", (e) => {
         setPhase(e.payload);
 
         if (e.payload === "preparing") {
+          setActiveInput("");
           say("");
           time(undefined);
         }
@@ -103,9 +106,21 @@ function App() {
     };
   }, []);
   useEffect(() => {
-    if (page === 3 || page === 0)
-      invoke<string[]>("devices").then(setDevices).catch(error);
-  }, [page]);
+    if (page !== 3 && page !== 0) return;
+    let current = true;
+    const updateDevices = () =>
+      invoke<string[]>("devices")
+        .then((names) => {
+          if (current) setDevices(names);
+        })
+        .catch(error);
+    if (phase === "idle") void updateDevices();
+    window.addEventListener("focus", updateDevices);
+    return () => {
+      current = false;
+      window.removeEventListener("focus", updateDevices);
+    };
+  }, [page, phase]);
   const active = phase !== "idle",
     listening = phase === "listening";
   const label = listening
@@ -339,7 +354,12 @@ function App() {
                 <div>
                   <strong>Microphone</strong>
                   <small>
-                    {prefs.device || "System default"} · 5-second test
+                    {listening && activeInput
+                      ? activeInput
+                      : prefs.device && devices.includes(prefs.device)
+                        ? prefs.device
+                        : "System default"}{" "}
+                    · 5-second test
                   </small>
                 </div>
                 <button
@@ -415,7 +435,7 @@ function App() {
           {page === 3 && (
             <>
               <label>
-                Input device
+                Preferred microphone
                 <select
                   value={prefs.device}
                   onChange={(e) => update({ device: e.target.value })}
@@ -423,7 +443,7 @@ function App() {
                   <option value="">System default</option>
                   {prefs.device && !devices.includes(prefs.device) && (
                     <option value={prefs.device} disabled>
-                      Unavailable · {prefs.device}
+                      Disconnected · {prefs.device}
                     </option>
                   )}
                   {devices.map((d) => (
@@ -431,6 +451,10 @@ function App() {
                   ))}
                 </select>
               </label>
+              <small>
+                If your preferred microphone is unavailable, Typeless uses the
+                system default and checks again on the next recording.
+              </small>
               <label>
                 Global shortcut
                 <input
@@ -503,8 +527,8 @@ function App() {
               </label>
               <p>
                 <CircleHelp size={15} /> Closing this window leaves Typeless in
-                the tray. Drag the edge handle to either side of a screen.
-                The mic uses your recording mode. Voice note always toggles and
+                the tray. Drag the edge handle to either side of a screen. The
+                mic uses your recording mode. Voice note always toggles and
                 replaces the last local draft when ready.
               </p>
             </>

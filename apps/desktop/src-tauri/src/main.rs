@@ -59,7 +59,6 @@ struct State {
     dock: Mutex<widget::Dock>,
     hotkey_hold: AtomicBool,
     configuring: AtomicBool,
-    terminal: Mutex<Option<(usize, std::sync::mpsc::Sender<bool>)>>,
 }
 
 #[tauri::command]
@@ -413,7 +412,6 @@ fn main() {
             widget::widget_layout,
             widget::widget_start,
             widget::widget_open,
-            audio::terminal_response,
             preferences,
             configure,
             devices,

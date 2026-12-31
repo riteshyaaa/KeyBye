@@ -14,25 +14,62 @@ use std::{
 };
 
 pub fn devices() -> Result<Vec<String>> {
-    cpal::default_host()
+    Ok(cpal::default_host()
         .input_devices()?
-        .map(|d| Ok(d.name()?))
-        .collect()
+        .filter_map(|d| d.name().ok())
+        .collect())
 }
 
-pub fn record(
-    name: Option<&str>,
-    stop: impl Fn() -> bool,
-    mut consume: impl FnMut(&[f32]) -> Result<()>,
-) -> Result<usize> {
+fn input(name: Option<&str>) -> Result<cpal::Device> {
     let host = cpal::default_host();
-    let device = match name {
+    match name {
         Some(n) => host
             .input_devices()?
             .find(|d| d.name().is_ok_and(|s| s == n)),
         None => host.default_input_device(),
     }
-    .context("Microphone unavailable. Check input device and microphone access")?;
+    .context("Microphone unavailable. Check input device and microphone access")
+}
+
+pub fn record(
+    name: Option<&str>,
+    stop: impl Fn() -> bool,
+    consume: impl FnMut(&[f32]) -> Result<()>,
+) -> Result<usize> {
+    record_device(input(name)?, stop, consume)
+}
+
+/// Resolve the saved preference for each new recording. Only retry before
+/// delivering audio, so an interrupted session never mixes microphones.
+pub fn record_preferred(
+    preferred: Option<&str>,
+    stop: impl Fn() -> bool,
+    mut selected: impl FnMut(&str),
+    mut consume: impl FnMut(&[f32]) -> Result<()>,
+) -> Result<usize> {
+    let mut attempt = |name: Option<&str>, started: &mut bool| {
+        let device = input(name)?;
+        let label = device.name().unwrap_or_else(|_| "System default".into());
+        record_device(device, &stop, |pcm| {
+            if !*started && !pcm.is_empty() {
+                *started = true;
+                selected(&label);
+            }
+            consume(pcm)
+        })
+    };
+    let mut started = false;
+    match attempt(preferred, &mut started) {
+        Err(_) if preferred.is_some() && !started && !stop() => attempt(None, &mut started),
+        result => result,
+    }
+}
+
+fn record_device(
+    device: cpal::Device,
+    stop: impl Fn() -> bool,
+    mut consume: impl FnMut(&[f32]) -> Result<()>,
+) -> Result<usize> {
     let format = device.default_input_config()?;
     let config = format.config();
     let mut convert = Converter::new(config.sample_rate.0)?;
