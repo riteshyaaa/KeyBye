@@ -1,0 +1,56 @@
+{
+  "productName": "Typeless",
+  "version": "0.1.0",
+  "identifier": "org.typeless.dictation",
+  "build": { "frontendDist": "../dist", "beforeBuildCommand": "npm run build" },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "create": false,
+        "title": "Typeless",
+        "width": 950,
+        "height": 695,
+        "minWidth": 760,
+        "minHeight": 580,
+        "center": true
+      },
+      {
+        "label": "meter",
+        "create": false,
+        "title": "Typeless microphone",
+        "url": "index.html#meter",
+        "visible": false,
+        "focus": false,
+        "focusable": false,
+        "acceptFirstMouse": true,
+        "width": 22,
+        "height": 66,
+        "transparent": true,
+        "shadow": false,
+        "visibleOnAllWorkspaces": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "decorations": false,
+        "resizable": false,
+        "closable": false,
+        "maximizable": false,
+        "minimizable": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-src 'none'; base-uri 'none'",
+      "capabilities": [
+        {
+          "identifier": "local",
+          "windows": ["main", "meter"],
+          "permissions": [
+            "core:event:allow-listen",
+            "core:event:allow-unlisten"
+          ]
+        }
+      ]
+    }
+  },
+  "bundle": { "active": false, "icon": ["icons/icon.ico", "icons/icon.png"] }
+}
