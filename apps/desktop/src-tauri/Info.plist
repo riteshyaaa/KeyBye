@@ -3,6 +3,6 @@
 <plist version="1.0">
 <dict>
   <key>NSMicrophoneUsageDescription</key>
-  <string>Typeless records speech for local dictation or a microphone check when you start it.</string>
+  <string>KeyBye records speech for local dictation or a microphone check when you start it.</string>
 </dict>
 </plist>

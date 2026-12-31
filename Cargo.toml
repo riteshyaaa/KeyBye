@@ -10,8 +10,8 @@ version = "0.1.0"
 
 [workspace.dependencies]
 anyhow = "1"
-typeless-engine = { path = "crates/engine" }
-typeless-capture = { path = "crates/capture" }
+keybye-engine = { path = "crates/engine" }
+keybye-capture = { path = "crates/capture" }
 
 
-typeless-download = { path="crates/download" }
+keybye-download = { path="crates/download" }

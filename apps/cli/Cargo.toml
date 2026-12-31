@@ -1,12 +1,12 @@
 [package]
-name = "typeless"
+name = "keybye"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-typeless-download.workspace=true
-typeless-engine.workspace = true
-typeless-capture.workspace = true
+keybye-download.workspace=true
+keybye-engine.workspace = true
+keybye-capture.workspace = true
 anyhow.workspace = true
 hound = "3.5"

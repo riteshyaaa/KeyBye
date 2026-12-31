@@ -1,8 +1,8 @@
 [package]
-name="typeless-download"
+name="keybye-download"
 version.workspace=true
 edition.workspace=true
 license.workspace=true
 [dependencies]
 anyhow.workspace=true
-typeless-engine.workspace=true
+keybye-engine.workspace=true

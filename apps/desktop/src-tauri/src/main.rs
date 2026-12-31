@@ -1,6 +1,8 @@
 #![windows_subsystem = "windows"]
 mod audio;
 mod widget;
+use keybye_engine::{Tiny, catalog, for_language, vad};
+use keybye_target as platform;
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
@@ -16,8 +18,6 @@ use tauri::{
     tray::TrayIconBuilder,
 };
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
-use typeless_engine::{Tiny, catalog, for_language, vad};
-use typeless_target as platform;
 
 #[derive(Serialize, Deserialize, Clone, PartialEq)]
 struct Prefs {
@@ -89,7 +89,7 @@ fn startup(_app: &AppHandle, enable: bool) -> anyhow::Result<()> {
 }
 
 fn root(app: &AppHandle) -> PathBuf {
-    std::env::var_os("TYPELESS_MODELS")
+    std::env::var_os("KEYBYE_MODELS")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
             app.path()
@@ -99,7 +99,7 @@ fn root(app: &AppHandle) -> PathBuf {
         })
 }
 fn settings(app: &AppHandle) -> PathBuf {
-    std::env::var_os("TYPELESS_CONFIG_DIR")
+    std::env::var_os("KEYBYE_CONFIG_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
             app.path()
@@ -107,6 +107,43 @@ fn settings(app: &AppHandle) -> PathBuf {
                 .expect("Local app data unavailable")
         })
         .join("settings.json")
+}
+
+fn import_previous_data(app: &AppHandle) -> anyhow::Result<bool> {
+    let current = app.path().app_local_data_dir()?;
+    let previous = current.with_file_name("org.typeless.dictation");
+    let copy = |file: &std::path::Path| -> anyhow::Result<bool> {
+        let source = previous.join(file);
+        let destination = current.join(file);
+        if !source.is_file() || destination.exists() {
+            return Ok(false);
+        }
+        fs::create_dir_all(destination.parent().expect("Data directory"))?;
+        let temporary = destination.with_extension("import");
+        fs::copy(source, &temporary)?;
+        fs::rename(temporary, destination)?;
+        Ok(true)
+    };
+    let models = current.join("models");
+    if std::env::var_os("KEYBYE_MODELS").is_none()
+        && !models.exists()
+        && previous.join("models").is_dir()
+    {
+        let staging = current.join("models.import");
+        fs::create_dir_all(&staging)?;
+        for pack in catalog().chain(std::iter::once(vad())) {
+            let source = previous.join("models").join(pack.file);
+            if source.is_file() {
+                fs::copy(source, staging.join(pack.file))?;
+            }
+        }
+        fs::rename(staging, models)?;
+    }
+    if std::env::var_os("KEYBYE_CONFIG_DIR").is_some() {
+        return Ok(false);
+    }
+    copy(std::path::Path::new("widget.json"))?;
+    copy(std::path::Path::new("settings.json"))
 }
 
 fn show(app: &AppHandle) {
@@ -240,7 +277,7 @@ fn save_preferences(app: &AppHandle, prefs: Prefs) -> Result<(), String> {
 
 #[tauri::command]
 async fn devices() -> Result<Vec<String>, String> {
-    typeless_capture::devices().map_err(|e| e.to_string())
+    keybye_capture::devices().map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -270,7 +307,7 @@ async fn download(app: AppHandle, language: String) -> Result<(), String> {
     let dir = root(&app);
     let res = tauri::async_runtime::spawn_blocking(move || {
         for p in [vad(), pack] {
-            typeless_download::fetch(&dir, p)?;
+            keybye_download::fetch(&dir, p)?;
         }
         Ok::<_, anyhow::Error>(())
     })
@@ -331,10 +368,14 @@ fn main() {
     builder
         .setup(|app| {
             let handle = app.handle();
+            let imported_settings = import_previous_data(handle)?;
             let mut p: Prefs = fs::read(settings(handle))
                 .ok()
                 .and_then(|data| serde_json::from_slice(&data).ok())
                 .unwrap_or_default();
+            if imported_settings && p.startup {
+                startup(handle, true)?;
+            }
             if desktop_env() == "wayland" {
                 p.enabled = false;
                 p.note_key.clear();
@@ -377,7 +418,7 @@ fn main() {
             config.visible = !(std::env::args().any(|arg| arg == "--tray")
                 && preferences(handle.clone()).enabled);
             tauri::WebviewWindowBuilder::from_config(handle, &config)?.build()?;
-            let open = MenuItem::with_id(app, "open", "Open Typeless", true, None::<&str>)?;
+            let open = MenuItem::with_id(app, "open", "Open KeyBye", true, None::<&str>)?;
             let stop_item = MenuItem::with_id(app, "stop", "Stop recording", true, None::<&str>)?;
             let reset =
                 MenuItem::with_id(app, "reset", "Reset widget position", true, None::<&str>)?;
@@ -386,7 +427,7 @@ fn main() {
             TrayIconBuilder::new()
                 .icon(app.default_window_icon().unwrap().clone())
                 .menu(&menu)
-                .tooltip("Typeless")
+                .tooltip("KeyBye")
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "open" => show(app),
                     "stop" => stop(app.clone()),
@@ -421,5 +462,5 @@ fn main() {
             stop
         ])
         .run(tauri::generate_context!())
-        .expect("Unable to start Typeless");
+        .expect("Unable to start KeyBye");
 }

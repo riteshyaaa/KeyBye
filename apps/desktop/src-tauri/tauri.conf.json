@@ -1,14 +1,14 @@
 {
-  "productName": "Typeless",
+  "productName": "KeyBye",
   "version": "0.1.0",
-  "identifier": "org.typeless.dictation",
+  "identifier": "org.keybye.dictation",
   "build": { "frontendDist": "../dist", "beforeBuildCommand": "npm run build" },
   "app": {
     "windows": [
       {
         "label": "main",
         "create": false,
-        "title": "Typeless",
+        "title": "KeyBye",
         "width": 950,
         "height": 695,
         "minWidth": 760,
@@ -18,7 +18,7 @@
       {
         "label": "meter",
         "create": false,
-        "title": "Typeless microphone",
+        "title": "KeyBye microphone",
         "url": "index.html#meter",
         "visible": false,
         "focus": false,

@@ -41,11 +41,11 @@ The macOS and Linux insertion crates passed target-specific Rust checking and li
 
 On a real Mac use the Apple command-line tools and a bundled application with Info.plist microphone usage text. Grant microphone access for capture and Accessibility for insertion. For a Linux desktop use the development packages listed in the workflow, a running accessibility bus and a tray host. Build the UI followed by cargo build --release --locked. On both platforms, test with a disposable local editor and a real microphone.
 
-1. Run `cargo run --release -p typeless-desktop --example check_target`. Focus a test editor within five seconds. Confirm acceptance and repeat with a secure field, read-only field and a changed focus. The last three must refuse.
+1. Run `cargo run --release -p keybye-desktop --example check_target`. Focus a test editor within five seconds. Confirm acceptance and repeat with a secure field, read-only field and a changed focus. The last three must refuse.
 2. Only in a disposable editor, run the same command with `-- --insert`. Confirm Unicode at the caret and an untouched clipboard.
 3. Check permissions denied and granted, both shortcut modes, the indicator, tray stop, device disconnect, a missing or corrupt pack and network-disabled dictation. Confirm no automatic insertion if focus changes.
 4. On Wayland confirm that automatic typing stays disabled and manual recording, review and copying work. On X11 check active-window process matching, AT-SPI focus and no insertion over a selection.
-5. Test the dock with the main window hidden. Hover, check both hints, drag across a display boundary, restart, disconnect that display and reset from the tray. With a field focused, verify that a click starts the mic without activating Typeless. Move the caret before stopping and check that no write occurs. Record OS, session, app, input route and results.
+5. Test the dock with the main window hidden. Hover, check both hints, drag across a display boundary, restart, disconnect that display and reset from the tray. With a field focused, verify that a click starts the mic without activating KeyBye. Move the caret before stopping and check that no write occurs. Record OS, session, app, input route and results.
 
 ## Pending
 

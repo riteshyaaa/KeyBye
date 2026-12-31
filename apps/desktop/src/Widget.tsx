@@ -53,7 +53,7 @@ function advice(error: string) {
   if (/no speech/i.test(error)) return "No speech. Check mic and language.";
   if (/capture|input|permission|mic/i.test(error))
     return "Check mic access and input device.";
-  return "Open Typeless for details and try again.";
+  return "Open KeyBye for details and try again.";
 }
 
 export function Waveform({ active }: { active: boolean }) {
@@ -330,7 +330,7 @@ export function Widget() {
                 <strong>Couldn’t dictate</strong>
                 <div>{advice(problem)}</div>
                 <button onClick={show}>
-                  Open Typeless <ArrowUpRight size={13} />
+                  Open KeyBye <ArrowUpRight size={13} />
                 </button>
               </div>
               <button aria-label="Dismiss" onClick={collapse}>

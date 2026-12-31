@@ -1,4 +1,4 @@
-package org.typeless.controls
+package org.keybye.controls
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -129,7 +129,7 @@ class DictationStrip(private val ime: InputMethodService, private val audio: Cap
             return
         }
         if (ime.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            idle("Allow microphone access in Typeless")
+            idle("Allow microphone access in KeyBye")
             return
         }
         val token = ++generation

@@ -1,7 +1,7 @@
 use super::*;
 use anyhow::{Context, Result, ensure};
+use keybye_engine::Recognizer;
 use std::time::{Duration, Instant};
-use typeless_engine::Recognizer;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Origin {
@@ -37,7 +37,7 @@ pub fn toggle(app: &AppHandle, origin: Origin) {
                 let _ = handle.emit_to("meter", "complete", outcome);
             }
             Ok(Err(e)) => notify(&handle, &format!("{e:#}")),
-            Err(_) => notify(&handle, "Audio worker interrupted. Restart Typeless."),
+            Err(_) => notify(&handle, "Audio worker interrupted. Restart KeyBye."),
         }
         state.busy.store(false, Ordering::Release);
     });
@@ -77,7 +77,7 @@ fn run(app: &AppHandle, window: Option<isize>, origin: Origin) -> Result<&'stati
     let mut model = state
         .engine
         .lock()
-        .map_err(|_| anyhow::anyhow!("Restart Typeless"))?;
+        .map_err(|_| anyhow::anyhow!("Restart KeyBye"))?;
     let phrases: Vec<_> = prefs
         .terms
         .lines()
@@ -188,7 +188,7 @@ fn capture_audio(
     let mut max_level = 0.0f32;
     let mut last_visibility_check = start;
     let state = app.state::<State>();
-    let count = typeless_capture::record_preferred(
+    let count = keybye_capture::record_preferred(
         (!prefs.device.is_empty()).then_some(prefs.device.as_str()),
         || {
             state.stop.load(Ordering::Acquire)

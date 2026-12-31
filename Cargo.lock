@@ -3602,18 +3602,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bc7d623258602320d5c55d1bc22793b57daff0ec7efc270ea7d55ce1d5f5471c"
 
 [[package]]
-name = "typeless"
+name = "keybye"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "hound",
- "typeless-capture",
- "typeless-download",
- "typeless-engine",
+ "keybye-capture",
+ "keybye-download",
+ "keybye-engine",
 ]
 
 [[package]]
-name = "typeless-capture"
+name = "keybye-capture"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -3621,7 +3621,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "typeless-desktop"
+name = "keybye-desktop"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -3631,23 +3631,23 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-autostart",
  "tauri-plugin-global-shortcut",
- "typeless-capture",
- "typeless-download",
- "typeless-engine",
- "typeless-target",
+ "keybye-capture",
+ "keybye-download",
+ "keybye-engine",
+ "keybye-target",
  "windows 0.54.0",
 ]
 
 [[package]]
-name = "typeless-download"
+name = "keybye-download"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "typeless-engine",
+ "keybye-engine",
 ]
 
 [[package]]
-name = "typeless-engine"
+name = "keybye-engine"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -3657,7 +3657,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "typeless-target"
+name = "keybye-target"
 version = "0.1.0"
 dependencies = [
  "anyhow",

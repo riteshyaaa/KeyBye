@@ -1,5 +1,5 @@
 [package]
-name="typeless-desktop"
+name="keybye-desktop"
 edition.workspace=true
 license.workspace=true
 version.workspace=true
@@ -8,16 +8,16 @@ version.workspace=true
 tauri-build = "2"
 
 [dependencies]
-typeless-download.workspace=true
+keybye-download.workspace=true
 tauri = { version="2", features=["tray-icon"] }
 tauri-plugin-global-shortcut = "2"
 serde = { version="1", features=["derive"] }
 serde_json = "1"
-typeless-engine.workspace=true
-typeless-capture.workspace=true
+keybye-engine.workspace=true
+keybye-capture.workspace=true
 anyhow.workspace=true
 
-typeless-target={path="../../../crates/desktop-target"}
+keybye-target={path="../../../crates/desktop-target"}
 
 [target.'cfg(any(target_os="macos",target_os="linux"))'.dependencies]
 tauri-plugin-autostart="2"

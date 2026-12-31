@@ -39,6 +39,6 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
-          ./target/release/typeless fetch en
-          ./target/release/typeless fetch hi
-          cargo test --release --locked --offline -p typeless-engine --test models -- --ignored
+          ./target/release/keybye fetch en
+          ./target/release/keybye fetch hi
+          cargo test --release --locked --offline -p keybye-engine --test models -- --ignored

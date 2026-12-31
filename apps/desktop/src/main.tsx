@@ -133,7 +133,7 @@ function App() {
           ? "Preparing…"
           : "Ready";
   if (!prefs || !saved)
-    return <div role="status">{message || "Opening Typeless…"}</div>;
+    return <div role="status">{message || "Opening KeyBye…"}</div>;
   const update = (change: Partial<Prefs>) => {
     set({ ...prefs, ...change });
     say("");
@@ -184,7 +184,7 @@ function App() {
       <nav>
         <div className="brand">
           <AudioLines size={30} strokeWidth={2.6} />
-          Typeless
+          KeyBye
         </div>
         {menu.map(([title, Icon], i) => (
           <button
@@ -452,7 +452,7 @@ function App() {
                 </select>
               </label>
               <small>
-                If your preferred microphone is unavailable, Typeless uses the
+                If your preferred microphone is unavailable, KeyBye uses the
                 system default and checks again on the next recording.
               </small>
               <label>
@@ -526,7 +526,7 @@ function App() {
                 />
               </label>
               <p>
-                <CircleHelp size={15} /> Closing this window leaves Typeless in
+                <CircleHelp size={15} /> Closing this window leaves KeyBye in
                 the tray. Drag the edge handle to either side of a screen. The
                 mic uses your recording mode. Voice note always toggles and
                 replaces the last local draft when ready.
@@ -549,7 +549,7 @@ function App() {
               </p>
               <h2>What stays local</h2>
               <p>
-                Audio is processed in memory. Typeless saves preferences,
+                Audio is processed in memory. KeyBye saves preferences,
                 vocabulary and downloaded packs. It keeps no transcription
                 history. Clear any draft before leaving this computer.
               </p>

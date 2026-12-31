@@ -1,25 +1,25 @@
 use anyhow::{Result, bail, ensure};
+use keybye_capture::{Converter, record};
+use keybye_download::fetch;
+use keybye_engine::{RATE, Recognizer, Stream, Tiny, catalog, for_language, vad};
 use std::{
     env, fs,
     path::Path,
     time::{Duration, Instant},
 };
-use typeless_capture::{Converter, record};
-use typeless_download::fetch;
-use typeless_engine::{RATE, Recognizer, Stream, Tiny, catalog, for_language, vad};
 
-const HELP: &str = "Typeless  ·  Offline voice typing
+const HELP: &str = "KeyBye  ·  Offline voice typing
 
-  typeless list
-  typeless fetch LANG             Download or resume a verified pack and VAD
-  typeless devices
-  typeless meter SECONDS          Microphone level only
-  typeless wav LANG FILE          Transcribe a PCM WAV
-  typeless mic LANG SECONDS       Record and transcribe locally
+  keybye list
+  keybye fetch LANG             Download or resume a verified pack and VAD
+  keybye devices
+  keybye meter SECONDS          Microphone level only
+  keybye wav LANG FILE          Transcribe a PCM WAV
+  keybye mic LANG SECONDS       Record and transcribe locally
 
-TYPELESS_MODELS selects the model directory (default ./models).
-TYPELESS_MIC selects a device by name. TYPELESS_TERMS selects a UTF-8
-file with one vocabulary phrase per line. TYPELESS_PREVIEW=1 shows partials.";
+KEYBYE_MODELS selects the model directory (default ./models).
+KEYBYE_MIC selects a device by name. KEYBYE_TERMS selects a UTF-8
+file with one vocabulary phrase per line. KEYBYE_PREVIEW=1 shows partials.";
 
 fn wav(path: &str, stream: &mut dyn Stream) -> Result<usize> {
     let mut reader = hound::WavReader::open(path)?;
@@ -29,7 +29,7 @@ fn wav(path: &str, stream: &mut dyn Stream) -> Result<usize> {
     ensure!((1..=32).contains(&n), "Invalid channel count");
     let mut feed = |data: &[f32]| -> Result<()> {
         if let Some(text) = stream.push(data)?
-            && env::var("TYPELESS_PREVIEW").as_deref() == Ok("1")
+            && env::var("KEYBYE_PREVIEW").as_deref() == Ok("1")
         {
             eprintln!("{text}")
         }
@@ -77,12 +77,12 @@ fn mic(seconds: &str, mut stream: Option<&mut dyn Stream>) -> Result<usize> {
     eprintln!("● MICROPHONE ON  ·  {seconds} s  ·  Ctrl+C to stop");
     let start = Instant::now();
     let result = record(
-        env::var("TYPELESS_MIC").ok().as_deref(),
+        env::var("KEYBYE_MIC").ok().as_deref(),
         || start.elapsed() >= duration,
         |pcm| {
             if let Some(s) = &mut stream {
                 if let Some(text) = s.push(pcm)?
-                    && env::var("TYPELESS_PREVIEW").as_deref() == Ok("1")
+                    && env::var("KEYBYE_PREVIEW").as_deref() == Ok("1")
                 {
                     eprintln!("{text}")
                 }
@@ -107,7 +107,7 @@ fn mic(seconds: &str, mut stream: Option<&mut dyn Stream>) -> Result<usize> {
 
 fn main() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
-    let root = env::var_os("TYPELESS_MODELS").unwrap_or_else(|| "models".into());
+    let root = env::var_os("KEYBYE_MODELS").unwrap_or_else(|| "models".into());
     let root = Path::new(&root);
     match args
         .iter()
@@ -138,7 +138,7 @@ fn main() -> Result<()> {
             fetch(root, pack)?;
         }
         ["devices"] => {
-            for name in typeless_capture::devices()? {
+            for name in keybye_capture::devices()? {
                 println!("{name}")
             }
         }
@@ -146,7 +146,7 @@ fn main() -> Result<()> {
             ensure!(mic(secs, None)? > 0, "No microphone samples received");
         }
         [mode @ ("mic" | "wav"), lang, arg] => {
-            let terms = env::var_os("TYPELESS_TERMS")
+            let terms = env::var_os("KEYBYE_TERMS")
                 .map(fs::read_to_string)
                 .transpose()?
                 .unwrap_or_default();

@@ -38,12 +38,12 @@ pub fn for_language(lang: &str) -> Result<Pack> {
                 .split(',')
                 .any(|code| code.eq_ignore_ascii_case(lang))
         })
-        .context("Unknown language. See typeless list for exact codes")
+        .context("Unknown language. See keybye list for exact codes")
 }
 impl Pack {
     fn checked(&self, path: &Path) -> Result<Vec<u8>> {
         let file = File::open(path)
-            .with_context(|| format!("Missing {}. Run typeless fetch LANGUAGE", self.file))?;
+            .with_context(|| format!("Missing {}. Run keybye fetch LANGUAGE", self.file))?;
         ensure!(
             file.metadata()?.len() == self.size,
             "Incorrect size for {}",

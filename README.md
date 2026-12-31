@@ -1,85 +1,64 @@
-# Typeless
+# KeyBye
 
-An experimental offline dictation client with a Rust TinyASR engine, a native microphone capture crate, a CLI and a Tauri 2 / React desktop app. This repository is under development. There is no hosted recognition service or account. See [verification status](docs/verification.md) before using it for important work.
+**Privacy-first voice dictation that runs on your device.**
 
-## Windows development build
+Speak into your microphone and KeyBye types into the app you’re using or opens a local draft. It uses TinyASR to transcribe speech on your computer and works offline after you download a language pack.
 
-Use Windows x64 with WebView2, the Windows SDK, the MSVC C++ build tools, current stable MSVC Rust, Node 24 and npm. The development host used Rust 1.101.0. In PowerShell from the repository root run
+## Privacy
+
+- Audio is processed in memory. KeyBye sends neither recordings nor transcripts to a server.
+- Dictation requires no account, cloud service, or analytics.
+- A visible indicator shows when the microphone is active. Drafts stay in memory until you clear or replace them, or quit KeyBye.
+- Language packs are downloaded on request and verified before use.
+
+See the [privacy policy](PRIVACY.md) for local storage and supported input details.
+
+## Features
+
+| Feature | What you can do |
+| --- | --- |
+| Voice typing | Dictate into supported text fields and Codex CLI in Windows Terminal. Press Enter yourself to submit a terminal prompt. |
+| Global shortcut | Use a configurable shortcut or the floating microphone. Choose toggle or push-to-talk. |
+| Automatic microphone selection | Use your preferred microphone when available and the system default when it’s disconnected. |
+| Voice notes | Review and copy a local draft when you want to decide where the text goes. |
+| Language packs | Choose from English, Hindi, Marathi, Russian, Ukrainian, Urdu, and other languages shown in the app. |
+| Custom vocabulary | Give the recognizer hints for names and technical terms. |
+
+## Get started on Windows
+
+KeyBye is available as a development build for Windows x64. Install Git, Node.js 24 with npm, stable Rust with the MSVC toolchain, Visual Studio C++ Build Tools with the Windows SDK, and WebView2.
+
+Clone the repository, open PowerShell in its folder, and run the following.
 
 ```powershell
 npm.cmd ci --prefix apps/desktop
 npm.cmd run build --prefix apps/desktop
-cargo build --release --locked
-.\target\release\typeless-desktop.exe
+cargo build --release --locked -p keybye-desktop
+.\target\release\keybye-desktop.exe
 ```
 
-The desktop executable embeds the local UI. This is a development binary, without a signed installer. If using an existing build, launch the last command directly.
+1. Open **Languages**, download a pack, and select your language in **Dictation**.
+2. Hover over the green handle at the screen edge or enable the global shortcut in **Preferences**. The default shortcut is **Ctrl+Alt+D**.
+3. Focus a text field, start dictation, speak when the waveform appears, then stop. For a draft inside KeyBye, use **Record here**.
 
-For a live shortcut test, run `.\scripts\try-windows.ps1` from Windows PowerShell. It opens Typeless if needed and displays a disposable editor with instructions for your saved shortcut. The editor has no microphone access of its own and discards text on close.
-
-1. In **Languages**, get a pack. The first install includes the speech detector. Downloads use the system curl and require Internet access. The app verifies the compressed files before loading them.
-2. Select a language in **Dictation**. English uses the English/Russian/Ukrainian pack. Hindi and Marathi share one pack with Urdu. Select an individual code such as `hi` or `mr` and save. There is no validated Hinglish mode.
-3. In Windows Settings under Privacy & security → Microphone, allow desktop apps. Choose an input device in **Preferences**, save, then use **Test input**. Test input reports signal strength without transcribing.
-4. Choose **Record here** to review a local draft or enable the global shortcut. The initial combination is Ctrl+Alt+D. Change it if another app uses it. Press once to start in an editable field, wait for **Listening**, then press again to finish. In push-to-talk mode hold the full combination while speaking.
-5. The indicator and tray menu can stop recording. A failed focus check prevents automatic typing. Review the draft manually if the target rejects insertion. The app cannot guarantee that an editor processed injected events. Closing the main window leaves Typeless in the tray. Use **Quit** there to exit.
-
-The shortcut uses Windows UI Automation and Unicode input events. Some web editors, elevated windows, remote sessions and custom controls lack the required accessibility information. Target apps can sync text independently. Avoid secrets. See the [privacy policy](PRIVACY.md).
-
-## Floating microphone
-
-Hover over the green handle halfway down the right screen edge. Drag the striped grip to another height or monitor and release to dock at the nearest side. Use **Reset widget position** in the tray to return to the primary screen.
-
-- Click inside a text box first. Click the mic, wait for the waveform and timer, speak, then click the square. In **Push to talk**, hold the mic and release to finish. The same mode applies to the dictation shortcut when enabled.
-- Click the notebook to record a voice note. Click stop, then **Open** to review it. This works even when the destination does not support automatic typing. The note shortcut is optional and always toggles. A new draft replaces the previous one. Copy anything you want to keep.
-- Leave the cursor in place until typing finishes. If the target changes, open the draft and copy it manually. For protected fields, switch to a regular text box. The widget never asks to elevate permissions.
-- On Wayland the compositor controls placement. Use the local draft and copy it manually. Global shortcuts and automatic insertion are disabled there.
-
-### Codex CLI in Windows Terminal
-
-Focus the prompt, clear any selected terminal text, then start and stop dictation as usual. Typeless types the result directly into the focused prompt. Press Enter yourself to submit it. If the target changes, open the local draft to review the text. Other terminal emulators and embedded consoles may require Voice note.
+If the microphone is silent, allow desktop apps to access the microphone in Windows settings and use **Test input** in KeyBye. Use the tray menu to reopen or quit the app.
 
 ## Command line
 
-Build just the CLI with `cargo build -p typeless --release --locked`. In PowerShell run
+Build and run the CLI from the repository root:
 
 ```powershell
-$cli = ".\target\release\typeless.exe"
-& $cli list
-& $cli fetch en
-& $cli fetch hi
-& $cli devices
-& $cli meter 5
-& $cli mic en 8
-& $cli wav en .\example.wav
+cargo build --release --locked -p keybye
+.\target\release\keybye.exe fetch en
+.\target\release\keybye.exe mic en 8
 ```
 
-Use a PCM or float WAV. Set TYPELESS_PREVIEW to 1 to show partial results on stderr. TYPELESS_MIC selects a named device. TYPELESS_TERMS accepts a path to a UTF-8 file of bias phrases, one per line. Transcription uses the native model's output, including punctuation. A vocabulary hint is not an exact replacement rule.
+Use `keybye.exe wav en recording.wav` for an existing WAV file. The CLI stores packs in `./models` by default. Set `KEYBYE_MODELS` to share a model directory with the desktop app.
 
-The CLI defaults to ./models. The Windows desktop defaults to %LOCALAPPDATA%\org.typeless.dictation\models. Set TYPELESS_MODELS to an absolute shared directory to use the same files. To resume a partial CLI download, repeat fetch. To remove an unused pack, quit the app and delete that pack's .tzf.gz file. Keep silero_vad.onnx.gz for the remaining packs. Multiple languages can share a single file.
+## Platform status
 
-## Tests
+Windows is the primary development platform. macOS and Linux desktop behavior still needs native verification. Wayland supports local drafts. The Android and iOS controls are source components. See [platform verification](docs/verification.md) and [architecture](docs/architecture.md).
 
-Build the UI before invoking Cargo for the desktop package. For integration tests, install both en and hi as above.
+## Contributing and license
 
-```powershell
-cargo fmt --check
-cargo test --release --workspace --locked
-cargo clippy --workspace --release --no-deps --locked -- -D warnings
-cargo test --release -p typeless-engine --test models -- --ignored
-.\scripts\speech-test.ps1
-cargo build --release -p typeless-desktop --example check_target
-.\scripts\check-insertion.ps1
-```
-
-Run interactive tests in a dedicated Windows session with Windows PowerShell and an installed local English speech synthesis voice. Focus the disposable test window when prompted and avoid switching applications during the test. Test audio is synthesized locally and deleted afterward. The voice test is a regression check, not a benchmark of human speech.
-
-## Project layout
-
-- crates/engine contains the recognizer abstraction, streaming logic, pack catalog and hash verification.
-- crates/capture handles native audio, channel mixing and resampling.
-- crates/desktop-target contains Windows UI Automation, macOS Accessibility and Linux X11/AT-SPI adapters. Only the Windows adapter has had a native editor test. Wayland uses manual review.
-- crates/download runs explicit model downloads. The engine itself has no HTTP client.
-- apps/cli and apps/desktop contain the clients.
-- vendor/tinyasr contains the pinned upstream runtime. See [architecture](docs/architecture.md), [notices](THIRD_PARTY.md) and [contributing](CONTRIBUTING.md).
-
-The [MIT license](LICENSE) covers project code. TinyASR and its models retain their respective pinned licenses.
+See [Contributing](CONTRIBUTING.md) for development guidance. KeyBye is licensed under [MIT](LICENSE). TinyASR and the language models retain their [third-party licenses](THIRD_PARTY.md).

@@ -1,10 +1,10 @@
+use keybye_engine::{Recognizer, Tiny};
 use std::path::Path;
-use typeless_engine::{Recognizer, Tiny};
 
 #[test]
 #[ignore = "requires verified en and hi packs plus VAD"]
 fn switch_languages_and_release() -> anyhow::Result<()> {
-    let path = std::env::var_os("TYPELESS_MODELS").unwrap_or_else(|| "../../models".into());
+    let path = std::env::var_os("KEYBYE_MODELS").unwrap_or_else(|| "../../models".into());
     let root = Path::new(&path);
     let mut engine = Tiny::default();
     engine.load(root, "en")?;

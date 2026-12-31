@@ -55,7 +55,7 @@ pub fn startup(enable: bool) -> Result<()> {
         if enable { "add" } else { "delete" },
         r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
         "/v",
-        "Typeless",
+        "KeyBye",
         "/f",
     ]);
     if enable {
@@ -66,6 +66,19 @@ pub fn startup(enable: bool) -> Result<()> {
         cmd.status()?.success(),
         "Windows could not change sign-in preferences"
     );
+    if enable {
+        // Remove the old sign-in entry after the replacement has been saved.
+        let _ = Command::new(system.join("System32/reg.exe"))
+            .creation_flags(0x08000000)
+            .args([
+                "delete",
+                r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
+                "/v",
+                "Typeless",
+                "/f",
+            ])
+            .output();
+    }
     Ok(())
 }
 
