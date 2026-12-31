@@ -52,5 +52,18 @@
       ]
     }
   },
-  "bundle": { "active": false, "icon": ["icons/icon.ico", "icons/icon.png"] }
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "resources": {
+      "../../../LICENSE": "LICENSE",
+      "../../../THIRD_PARTY.md": "THIRD_PARTY.md",
+      "../../../licenses/": "licenses/",
+      "../../../vendor/tinyasr/LICENSE": "licenses/TinyASR-runtime.txt"
+    },
+    "windows": {
+      "nsis": { "installMode": "currentUser", "installerHooks": "setup.nsh" }
+    }
+  }
 }
