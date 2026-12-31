@@ -1,0 +1,12 @@
+[package]
+name = "typeless"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+typeless-download.workspace=true
+typeless-engine.workspace = true
+typeless-capture.workspace = true
+anyhow.workspace = true
+hound = "3.5"
