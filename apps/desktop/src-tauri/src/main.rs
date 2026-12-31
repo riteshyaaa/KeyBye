@@ -298,6 +298,25 @@ async fn packs(app: AppHandle) -> Vec<(String, String, u64, bool)> {
 }
 
 #[tauri::command]
+fn installer_setup() -> bool {
+    static CHECKED: AtomicBool = AtomicBool::new(false);
+    !CHECKED.swap(true, Ordering::Relaxed) && std::env::args().any(|a| a == "--setup-english")
+}
+
+#[tauri::command]
+fn download_progress(app: AppHandle, language: String) -> Result<(u64, u64), String> {
+    let pack = for_language(&language).map_err(|e| e.to_string())?;
+    let dir = root(&app);
+    let mut bytes = 0;
+    for p in [vad(), pack] {
+        let path = dir.join(p.file);
+        let file = fs::metadata(path.with_extension("gz.part")).or_else(|_| fs::metadata(path));
+        bytes += file.map_or(0, |m| m.len().min(p.size));
+    }
+    Ok((bytes, vad().size + pack.size))
+}
+
+#[tauri::command]
 async fn download(app: AppHandle, language: String) -> Result<(), String> {
     let pack = for_language(&language).map_err(|e| e.to_string())?;
     let state = app.state::<State>();
@@ -457,6 +476,8 @@ fn main() {
             configure,
             devices,
             packs,
+            installer_setup,
+            download_progress,
             download,
             record,
             stop

@@ -1,5 +1,7 @@
 # KeyBye privacy
 
+On Windows, leaving the English download option checked at the end of setup requests the speech detector and English pack from Hugging Face if no pack is installed. Uncheck it to defer the download. The installer may fetch WebView2 from Microsoft if missing.
+
 KeyBye has no account, hosted transcription, analytics SDK or cloud speech fallback. The application does not send audio, text or vocabulary to a server. Microphone audio is processed in memory. A visible indicator accompanies desktop capture. The optional input check measures levels and discards the samples. CLI microphone commands print a notice to standard error.
 
 The desktop app writes preferences, including vocabulary, as plain JSON under %LOCALAPPDATA%\org.keybye.dictation. The widget saves its monitor, edge and relative height in widget.json. Downloaded models live in the models subdirectory. On first launch after an upgrade from the previous name, KeyBye copies existing preferences, widget placement and completed packs into this directory. The KEYBYE_CONFIG_DIR and KEYBYE_MODELS environment variables can override these paths. WebView2 maintains its own local browser profile. Settings and packs inherit filesystem permissions. Quit from the tray before removing data.

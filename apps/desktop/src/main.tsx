@@ -56,6 +56,18 @@ function App() {
     [saving, busy] = useState(false);
   const [system, setSystem] = useState("");
   const [activeInput, setActiveInput] = useState("");
+  const [progress, setProgress] = useState<[number, number]>();
+  const [retry, setRetry] = useState("");
+  useEffect(() => {
+    if (!fetching) return;
+    let live = true;
+    const poll = () => invoke<[number, number]>("download_progress", { language: fetching })
+      .then((result) => { if (live) setProgress(result); })
+      .catch(() => {});
+    poll();
+    const timer = window.setInterval(poll, 400);
+    return () => { live = false; clearInterval(timer); };
+  }, [fetching]);
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => {
     body.current?.scrollTo(0, 0);
@@ -99,7 +111,11 @@ function App() {
         })
         .catch(error);
 
-      refresh();
+      Promise.all([invoke<Pack[]>("packs"), invoke<boolean>("installer_setup")])
+        .then(([list, setup]) => {
+          setPacks(list);
+          if (setup && !list.some((p) => p[3])) void download("en");
+        }).catch(error);
     }
     return () => {
       listeners.forEach((p) => p.then((off) => off()));
@@ -154,7 +170,9 @@ function App() {
       busy(false);
     }
   };
-  const download = async (lang: string) => {
+  async function download(lang: string) {
+    setRetry("");
+    setProgress(undefined);
     fetch(lang);
     say("");
     try {
@@ -162,11 +180,12 @@ function App() {
       await refresh();
       say("Download verified");
     } catch (e) {
+      setRetry(lang);
       error(e);
     } finally {
       fetch("");
     }
-  };
+  }
   const keys = prefs.shortcut.split("+");
   const languages = packs.flatMap(([name, codes, , ok]) =>
     ok
@@ -229,6 +248,19 @@ function App() {
           )}
         </header>
         <div className="body" ref={body}>
+          {(fetching || retry) && (
+            <div className="row" role="status">
+              <div>
+                <strong>{retry ? "Download interrupted" : "Setting up offline dictation"} · {fetching || retry}</strong>
+                <small>{retry ? "Check your connection and available storage."
+                  : progress ? progress[0] === progress[1] ? "Verifying files…"
+                    : `${(progress[0]/1e6).toFixed(1)} of ${(progress[1]/1e6).toFixed(1)} MB from Hugging Face`
+                  : "Connecting to Hugging Face…"}</small>
+              </div>
+              {retry ? <button onClick={() => download(retry)}>Retry</button>
+                : <progress aria-label="Speech files" value={progress?.[0]} max={progress?.[1]} />}
+            </div>
+          )}
           {page === 0 && (
             <>
               {text && (
