@@ -26,7 +26,7 @@ See the [privacy policy](PRIVACY.md) for local storage and supported input detai
 
 ## Get started on Windows
 
-1. Download **KeyBye-Setup.exe** from the KeyBye website and run it.
+1. Open the [KeyBye website](https://keybye.vercel.app/), click **Download for Windows**, and run **KeyBye-Setup.exe**.
 2. Click **Finish** with English setup selected to download 35.3 MB of speech files. For another language, open **Languages** in KeyBye.
 3. Once **Available offline** appears, click a text field and start dictating with the floating mic.
 
