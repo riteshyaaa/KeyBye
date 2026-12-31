@@ -40,7 +40,7 @@ try {
     }
     $process = New-Object Diagnostics.Process
     $process.StartInfo.FileName = (Resolve-Path "$PSScriptRoot\..\target\release\examples\check_target.exe").Path
-    $process.StartInfo.Arguments = "$($handle.ToInt64()) --terminal"
+    $process.StartInfo.Arguments = "$($handle.ToInt64())"
     $process.StartInfo.UseShellExecute = $false
     $process.StartInfo.RedirectStandardOutput = $true
     $process.StartInfo.RedirectStandardError = $true

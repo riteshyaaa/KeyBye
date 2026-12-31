@@ -6,7 +6,16 @@ fn main() -> anyhow::Result<()> {
     use windows::Win32::{Foundation::HWND, UI::WindowsAndMessaging::GetWindowTextW};
     let _apt = win::Apartment::enter()?;
     let mut args = std::env::args_os().skip(1);
-    let window = args.next().expect("Test HWND").to_string_lossy().parse()?;
+    let first = args.next().expect("Test HWND or --inspect");
+    if first == "--inspect" {
+        // Only check permissions and focus. Never fetch text or send keys.
+        let target = win::Target::capture(win::foreground())?;
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        target.validate()?;
+        println!("Editable target verified");
+        return Ok(());
+    }
+    let window = first.to_string_lossy().parse()?;
     let mut title = [0; 64];
     let n = unsafe { GetWindowTextW(HWND(window), &mut title) };
     ensure!(
@@ -16,9 +25,7 @@ fn main() -> anyhow::Result<()> {
     let target = win::Target::capture(window)?;
     println!("READY");
     let source = args.next();
-    if source.as_deref() == Some(std::ffi::OsStr::new("--terminal")) {
-        ensure!(target.is_terminal(), "Expected Windows Terminal");
-    } else if let Some(wav) = source {
+    if let Some(wav) = source {
         let output = std::process::Command::new("target/release/keybye.exe")
             .args(["wav", "en"])
             .arg(wav)

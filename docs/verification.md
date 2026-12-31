@@ -31,6 +31,12 @@ The Windows release build passed ten Rust tests with `--include-ignored`, includ
 - Dragged to the left edge and relaunched. The isolated profile restored the monitor, side and relative height. One drag run lost foreground focus. The repeat preserved it. Focus was also interrupted once during an insertion check. The adapter refused that write. Repeat these checks on a quiet desktop.
 - `scripts/check-insertion.ps1` passed seven cases, including insertion between two delimiters in RichEdit and refusal after a caret change. In an isolated WebView2 test document, the same adapter sent text into an input, textarea and contenteditable group. Password, read-only and ordinary focusable div cases refused. Other browser builds, VS Code, Word and elevated processes remain unverified.
 
+### Windows field detection
+
+Run `cargo build --release -p keybye-desktop --example check_target` to build the diagnostic. The `--inspect` option checks the current foreground control twice without reading the field value or sending keys. Launch it from a separate process with the target already focused.
+
+On Windows, this check accepted the focused embedded edit control in WhatsApp and the OneNote search box, page title and note body. These checks covered field detection and focus stability. Actual insertion was exercised separately in disposable Windows Forms, Windows Terminal and WebView2 fields. A WebView2 contenteditable control with conflicting HTML and ARIA settings reported itself as writable and accepted text even with `aria-readonly="true"`. Providers that omit protection or read-only metadata can limit detection.
+
 ### Windows Terminal
 
 Built the release check_target example and ran `scripts/check-terminal.ps1`. A dedicated Windows Terminal instance using the alternate screen buffer received the exact multilingual test phrase, including the supplementary Unicode character, with no Enter event. A separate normal-buffer check also passed. The terminal test exercises target capture, revalidation and Unicode input. It does not start a microphone or send text to a live Codex session. For a manual check, dictate into a disposable prompt and verify that text appears automatically and stays unsubmitted. Repeat with a selection and a tab change to check that insertion is blocked.

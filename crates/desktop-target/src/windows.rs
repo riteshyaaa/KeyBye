@@ -3,7 +3,15 @@ use anyhow::{Context, Result, ensure};
 use windows::Win32::{
     Foundation::HWND,
     System::Com::*,
-    UI::{Accessibility::*, Input::KeyboardAndMouse::*, WindowsAndMessaging::GetForegroundWindow},
+    UI::{
+        Accessibility::*,
+        Input::KeyboardAndMouse::*,
+        WindowsAndMessaging::{
+            ES_PASSWORD, ES_READONLY, GUITHREADINFO, GWL_STYLE, GetClassNameW, GetForegroundWindow,
+            GetGUIThreadInfo, GetWindowLongW, GetWindowThreadProcessId, STATE_SYSTEM_PROTECTED,
+            STATE_SYSTEM_READONLY,
+        },
+    },
 };
 
 pub fn foreground() -> isize {
@@ -99,146 +107,268 @@ impl Drop for Apartment {
 
 pub struct Target {
     automation: IUIAutomation,
-    field: IUIAutomationElement,
     window: HWND,
-    selection: Option<IUIAutomationTextRange>,
+    input: InputField,
+}
+
+struct InputField {
+    element: IUIAutomationElement,
+    range: Option<IUIAutomationTextRange>,
+    native: NativeFocus,
+}
+
+#[derive(Clone, Copy)]
+struct NativeFocus {
+    handle: HWND,
     caret: Option<(isize, i32, i32)>,
 }
 
-// Some rich edit providers expose live ranges which move with the cursor.
-// Snapshot the native caret as well, without reading any text.
-fn caret(window: isize) -> Option<(isize, i32, i32)> {
-    use windows::Win32::UI::WindowsAndMessaging::{
-        GUITHREADINFO, GetGUIThreadInfo, GetWindowThreadProcessId,
-    };
-    let mut info = GUITHREADINFO {
-        cbSize: std::mem::size_of::<GUITHREADINFO>() as u32,
-        ..Default::default()
-    };
-    unsafe {
-        let tid = GetWindowThreadProcessId(HWND(window), None);
-        GetGUIThreadInfo(tid, &mut info).ok()?;
+impl NativeFocus {
+    fn capture(window: HWND) -> Result<Self> {
+        let mut info = GUITHREADINFO {
+            cbSize: std::mem::size_of::<GUITHREADINFO>() as u32,
+            ..Default::default()
+        };
+        unsafe {
+            let thread = GetWindowThreadProcessId(window, None);
+            ensure!(thread != 0, "Window closed");
+            GetGUIThreadInfo(thread, &mut info)?;
+        }
+        Ok(Self {
+            handle: info.hwndFocus,
+            caret: (info.hwndCaret.0 != 0).then_some((
+                info.hwndCaret.0,
+                info.rcCaret.left,
+                info.rcCaret.top,
+            )),
+        })
     }
-    (info.hwndCaret.0 != 0).then_some((info.hwndCaret.0, info.rcCaret.left, info.rcCaret.top))
+
+    // Native Edit controls can omit the UIA password property. Check the
+    // styles only on controls where those bits have Edit semantics.
+    fn writable_edit(&self) -> Result<bool> {
+        let mut name = [0; 128];
+        let n = unsafe { GetClassNameW(self.handle, &mut name) };
+        let class = String::from_utf16_lossy(&name[..n as usize]).to_ascii_lowercase();
+        if class != "edit"
+            && !class.starts_with("richedit")
+            && !class.starts_with("windowsforms10.edit.")
+            && !class.starts_with("windowsforms10.richedit")
+        {
+            return Ok(false);
+        }
+        let style = unsafe { GetWindowLongW(self.handle, GWL_STYLE) };
+        ensure!(style != 0, "Cannot verify input style");
+        ensure!(style & ES_PASSWORD == 0, "Protected field");
+        ensure!(style & ES_READONLY == 0, "Read-only field");
+        Ok(true)
+    }
 }
 
-// TextPattern is common in rich text editors and web content. Query range
-// metadata only. Never request the page, selected text or field value.
-fn selection(e: &IUIAutomationElement) -> Option<IUIAutomationTextRange> {
+// Query only selection metadata. Never fetch the field value or selected text.
+fn selection(element: &IUIAutomationElement) -> Result<Option<IUIAutomationTextRange>> {
     unsafe {
-        let pattern: IUIAutomationTextPattern = e.GetCurrentPatternAs(UIA_TextPatternId).ok()?;
-        let ranges = pattern.GetSelection().ok()?;
-        if ranges.Length().ok()? != 1 {
-            return None;
-        }
-        ranges.GetElement(0).ok()?.Clone().ok()
-    }
-}
-
-fn terminal(e: &IUIAutomationElement) -> bool {
-    unsafe {
-        e.CurrentControlType()
-            .is_ok_and(|role| role == UIA_TextControlTypeId)
-            && e.CurrentClassName()
-                .is_ok_and(|class| class == "TermControl")
-            && e.CurrentFrameworkId().is_ok_and(|id| id == "XAML")
-    }
-}
-
-fn editable(automation: &IUIAutomation) -> Result<IUIAutomationElement> {
-    unsafe {
-        let e = automation.GetFocusedElement()?;
-        let password = e.GetCurrentPropertyValueEx(UIA_IsPasswordPropertyId, true)?;
-        ensure!(
-            !bool::try_from(&password).context("Cannot confirm field privacy")?
-                && !e.CurrentIsPassword()?.as_bool(),
-            "Protected field"
-        );
-        ensure!(
-            e.CurrentHasKeyboardFocus()?.as_bool() && e.CurrentIsEnabled()?.as_bool(),
-            "No active field"
-        );
-        let role = e.CurrentControlType()?;
-        let simple = role == UIA_EditControlTypeId || role == UIA_DocumentControlTypeId;
-        let value = e.GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId);
-        if let Ok(v) = &value {
-            ensure!(!v.CurrentIsReadOnly()?.as_bool(), "Read-only field");
-        }
-        let range = selection(&e);
-        let read_only = range
-            .as_ref()
-            .and_then(|r| r.GetAttributeValue(UIA_IsReadOnlyAttributeId).ok())
-            .and_then(|v| bool::try_from(&v).ok());
-        ensure!(read_only != Some(true), "Read-only field");
-        // Windows Terminal exposes TextPattern without a TextPattern2 caret.
-        // Only accept an explicitly writable insertion point, never a selection.
-        if terminal(&e) {
-            ensure!(read_only == Some(false), "Cannot verify terminal input");
-            let r = range.context("No terminal caret")?;
-            ensure!(
-                r.CompareEndpoints(
-                    TextPatternRangeEndpoint_Start,
-                    &r,
-                    TextPatternRangeEndpoint_End
-                )? == 0,
-                "Clear the terminal selection first"
-            );
-            return Ok(e);
-        }
-        if !simple || value.is_err() {
-            ensure!(read_only == Some(false), "Cannot confirm edit access");
-            // Chromium contenteditable roots expose a focused Group with an
-            // editable TextPattern selection, but do not implement TextPattern2.
-            let web_editor = role == UIA_GroupControlTypeId
-                && e.CurrentFrameworkId().is_ok_and(|id| id == "Chrome");
-            if !simple && !web_editor {
-                let text = e
-                    .GetCurrentPatternAs::<IUIAutomationTextPattern2>(UIA_TextPattern2Id)
-                    .context("Cannot verify an active caret")?;
-                let mut active = windows::Win32::Foundation::BOOL(0);
-                text.GetCaretRange(&mut active)?;
-                ensure!(active.as_bool(), "Focus an editable text box");
+        if let Ok(pattern) =
+            element.GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId)
+            && let Ok(ranges) = pattern.GetSelection()
+        {
+            let count = ranges.Length()?;
+            ensure!(count <= 1, "Multiple selections");
+            if count == 1 {
+                let range = ranges.GetElement(0)?;
+                return Ok(Some(range.Clone().unwrap_or(range)));
             }
         }
-        Ok(e)
+        Ok(None)
+    }
+}
+
+fn read_only(range: &IUIAutomationTextRange) -> Option<bool> {
+    let attr = unsafe { range.GetAttributeValue(UIA_IsReadOnlyAttributeId) }.ok()?;
+    bool::try_from(&attr).ok()
+}
+
+fn active_caret(element: &IUIAutomationElement) -> Option<IUIAutomationTextRange> {
+    unsafe {
+        let pattern = element
+            .GetCurrentPatternAs::<IUIAutomationTextPattern2>(UIA_TextPattern2Id)
+            .ok()?;
+        let mut active = windows::Win32::Foundation::BOOL(0);
+        let range = pattern.GetCaretRange(&mut active).ok()?;
+        active.as_bool().then_some(range)
+    }
+}
+
+fn focused_element(automation: &IUIAutomation, focus: HWND) -> Result<IUIAutomationElement> {
+    unsafe {
+        let mut element = automation
+            .GetFocusedElement()
+            .or_else(|_| automation.ElementFromHandle(focus))?;
+        let focused = automation.CreatePropertyCondition(
+            UIA_HasKeyboardFocusPropertyId,
+            &windows::core::VARIANT::from(true),
+        )?;
+        // A WebView or an Office canvas can report focus on the host and
+        // the editor. Stop at the first focused leaf, even in a long document.
+        for _ in 0..12 {
+            let role = element.CurrentControlType()?;
+            if ![
+                UIA_WindowControlTypeId,
+                UIA_PaneControlTypeId,
+                UIA_CustomControlTypeId,
+                UIA_GroupControlTypeId,
+                UIA_DocumentControlTypeId,
+                UIA_ComboBoxControlTypeId,
+            ]
+            .contains(&role)
+            {
+                break;
+            }
+            ensure!(!element.CurrentIsPassword()?.as_bool(), "Protected field");
+            let Ok(child) = element.FindFirst(TreeScope_Descendants, &focused) else {
+                break;
+            };
+            element = child;
+        }
+        Ok(element)
+    }
+}
+
+impl InputField {
+    fn capture(automation: &IUIAutomation, window: HWND) -> Result<Self> {
+        let native = NativeFocus::capture(window)?;
+        let native_edit = native.writable_edit()?;
+        let element = focused_element(automation, native.handle)?;
+        unsafe {
+            let password = element
+                .GetCurrentPropertyValueEx(UIA_IsPasswordPropertyId, true)
+                .ok()
+                .and_then(|value| bool::try_from(&value).ok());
+            ensure!(
+                password != Some(true) && !element.CurrentIsPassword()?.as_bool(),
+                "Protected field"
+            );
+            ensure!(
+                element.CurrentHasKeyboardFocus()?.as_bool()
+                    && element.CurrentIsEnabled()?.as_bool(),
+                "No active field"
+            );
+            let role = element.CurrentControlType()?;
+            let legacy = element
+                .GetCurrentPatternAs::<IUIAutomationLegacyIAccessiblePattern>(
+                    UIA_LegacyIAccessiblePatternId,
+                )
+                .ok();
+            let state = legacy.as_ref().and_then(|p| p.CurrentState().ok());
+            ensure!(
+                !state.is_some_and(|s| s & STATE_SYSTEM_PROTECTED != 0),
+                "Protected field"
+            );
+            let legacy_text = legacy.as_ref().and_then(|p| p.CurrentRole().ok())
+                == Some(ROLE_SYSTEM_TEXT)
+                && state.is_some();
+            ensure!(
+                !legacy_text || !state.is_some_and(|s| s & STATE_SYSTEM_READONLY != 0),
+                "Read-only field"
+            );
+            let native_field =
+                native_edit && element.CurrentNativeWindowHandle().ok() == Some(native.handle);
+            ensure!(
+                password == Some(false) || native_field || legacy_text,
+                "Cannot confirm field privacy"
+            );
+
+            let value = element
+                .GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId)
+                .ok()
+                .and_then(|v| v.CurrentIsReadOnly().ok())
+                .map(|v| v.as_bool());
+            let caret = active_caret(&element);
+            let range = selection(&element)?.or_else(|| caret.clone());
+            let readonly = range.as_ref().and_then(read_only);
+            let aria_readonly = element.CurrentAriaProperties().is_ok_and(|props| {
+                props
+                    .to_string()
+                    .split(';')
+                    .any(|prop| prop.trim().eq_ignore_ascii_case("readonly=true"))
+            });
+            ensure!(
+                !aria_readonly
+                    && value != Some(true)
+                    && readonly != Some(true)
+                    && caret.as_ref().and_then(read_only) != Some(true),
+                "Read-only field"
+            );
+
+            let aria_text = element
+                .CurrentAriaRole()
+                .is_ok_and(|role| matches!(role.to_string().as_str(), "textbox" | "searchbox"));
+            let text_control = role == UIA_EditControlTypeId
+                || role == UIA_DocumentControlTypeId
+                || legacy_text
+                || aria_text;
+            let has_caret =
+                caret.is_some() || native.caret.is_some_and(|(id, _, _)| id == native.handle.0);
+            let editable = native_field
+                || readonly == Some(false)
+                || (text_control && (value == Some(false) || has_caret || legacy_text))
+                || (has_caret && (range.is_some() || value == Some(false)));
+            ensure!(editable, "Cannot confirm edit access");
+
+            // Text surfaces can use selection for copying terminal output.
+            if role == UIA_TextControlTypeId
+                && let Some(r) = &range
+            {
+                ensure!(
+                    r.CompareEndpoints(
+                        TextPatternRangeEndpoint_Start,
+                        r,
+                        TextPatternRangeEndpoint_End
+                    )? == 0,
+                    "Clear the terminal selection first"
+                );
+            }
+            Ok(Self {
+                element,
+                range,
+                native,
+            })
+        }
     }
 }
 
 impl Target {
-    pub fn is_terminal(&self) -> bool {
-        terminal(&self.field)
-    }
-
     pub fn capture(window: isize) -> Result<Self> {
         ensure!(window != 0 && foreground() == window, "Focus changed");
         let automation = unsafe { CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)? };
-        let field = editable(&automation)?;
+        let input = InputField::capture(&automation, HWND(window))?;
         ensure!(window == foreground(), "Focus changed");
         Ok(Self {
             automation,
-            selection: selection(&field),
-            caret: caret(window),
-            field,
+            input,
             window: HWND(window),
         })
     }
 
     pub fn validate(&self) -> Result<()> {
         ensure!(foreground() == self.window.0, "Window changed");
-        let current = editable(&self.automation)?;
+        let current = InputField::capture(&self.automation, self.window)?;
+        let before = &self.input;
         unsafe {
             ensure!(
-                self.automation
-                    .CompareElements(&self.field, &current)?
-                    .as_bool(),
+                before.native.handle == current.native.handle
+                    && self
+                        .automation
+                        .CompareElements(&before.element, &current.element)?
+                        .as_bool(),
                 "Text field changed"
             );
-            if let Some(before) = self.caret {
-                ensure!(caret(self.window.0) == Some(before), "Caret moved");
+            if before.native.caret.is_some() {
+                ensure!(current.native.caret == before.native.caret, "Caret moved");
             }
-            if let Some(before) = &self.selection {
-                let now = selection(&current).context("Cannot verify the original caret")?;
-                ensure!(before.Compare(&now)?.as_bool(), "Caret moved");
+            if let Some(range) = &before.range {
+                let now = current.range.context("Cannot verify the original caret")?;
+                ensure!(range.Compare(&now)?.as_bool(), "Caret moved");
             }
         }
         ensure!(foreground() == self.window.0, "Window changed");
