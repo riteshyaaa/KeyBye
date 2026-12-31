@@ -30,12 +30,41 @@ See the [privacy policy](PRIVACY.md) for local storage and supported input detai
 2. Click **Finish** with English setup selected to download 35.3 MB of speech files. For another language, open **Languages** in KeyBye.
 3. Once **Available offline** appears, click a text field and start dictating with the floating mic.
 
-For source builds, CLI usage, or website deployment, see the [build and deployment guide](docs/build-and-deploy.md).
-
 ## Platform status
 
 Windows is the primary development platform. macOS and Linux desktop behavior still needs native verification. Wayland supports local drafts. The Android and iOS controls are source components. See [platform verification](docs/verification.md) and [architecture](docs/architecture.md).
 
-## Contributing and license
+## Contributing
 
-See [Contributing](CONTRIBUTING.md) for development guidance. KeyBye is licensed under [MIT](LICENSE). TinyASR and the language models retain their [third-party licenses](THIRD_PARTY.md).
+Read the [contribution guide](CONTRIBUTING.md) for development and testing guidance. Run these commands from the repository root.
+
+### Build the Windows app
+
+Install the [Windows build prerequisites](docs/build-and-deploy.md#build-from-source), then run:
+
+```powershell
+npm.cmd ci --prefix apps/desktop
+npm.cmd run build --prefix apps/desktop
+cargo build --release --locked -p keybye-desktop
+.\target\release\keybye-desktop.exe
+```
+
+### Try the CLI
+
+```powershell
+cargo build --release --locked -p keybye
+.\target\release\keybye.exe fetch en
+.\target\release\keybye.exe mic en 8
+```
+
+### Package the website and installer
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/package-windows.ps1
+```
+
+The script creates `dist/KeyBye-site.zip`. See the [preview and deployment steps](docs/build-and-deploy.md#preview-and-deploy-the-landing-page) to test and publish the site.
+
+## License
+
+KeyBye is licensed under [MIT](LICENSE). TinyASR and the language models retain their [third-party licenses](THIRD_PARTY.md).
