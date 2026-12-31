@@ -1,0 +1,9 @@
+[package]
+name = "typeless-capture"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+cpal = "0.16"
+anyhow.workspace = true
