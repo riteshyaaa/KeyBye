@@ -26,6 +26,16 @@ See the [privacy policy](PRIVACY.md) for local storage and supported input detai
 
 ## Get started on Windows
 
+Run **KeyBye-Setup.exe** from the Windows download page. Leave the English setup option checked and click **Finish**. KeyBye downloads and verifies 35.3 MB of speech files on a fresh install. Once **Available offline** appears, click in a text field and use the floating microphone. To choose another language, open **Languages**. If setup is interrupted, choose **Retry** or resume from **Languages**.
+
+### Build the installer and download page
+
+On a Windows x64 build machine with the tools below, run `powershell -ExecutionPolicy Bypass -File scripts/package-windows.ps1` from the repository root. The **Windows installer and landing page** GitHub Actions workflow produces the same files on demand.
+
+Publish the contents of `dist/landing/` together on a static host that serves .exe files, or upload `dist/KeyBye-site.zip` to a host that extracts ZIPs. The download button uses a relative URL. The installer is unsigned and installs for the current user. Setup may also download WebView2 if missing.
+
+### Build from source
+
 KeyBye is available as a development build for Windows x64. Install Git, Node.js 24 with npm, stable Rust with the MSVC toolchain, Visual Studio C++ Build Tools with the Windows SDK, and WebView2.
 
 Clone the repository, open PowerShell in its folder, and run the following.
