@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KeyBye — Private voice dictation for Windows</title>
+<meta name="description" content="Type with your voice across Windows apps. Dictate prompts, emails and messages in 30+ languages. Free, open source and offline after setup.">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="keybye-icon.svg" type="image/svg+xml">
+<script defer src="site.js"></script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="win" viewBox="0 0 19 19"><path fill="currentColor" d="M0 0h9v9H0zm10 0h9v9h-9zM0 10h9v9H0zm10 0h9v9h-9z"/></symbol>
+<symbol id="star" viewBox="0 0 24 24"><path d="m12 2 3.1 6.4 7 .95-5 5 1.15 7L12 18l-6.25 3.35 1.15-7-5-5 7-.95z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+</defs></svg>
+<div class="sky">
+<canvas aria-hidden="true"></canvas>
+<header>
+<a class="brand" href="./"><img src="keybye-icon.svg" width="36" height="36" alt="">KeyBye</a>
+<nav><a href="#features">Features</a><a href="#privacy">Privacy</a><a href="#languages">Languages</a><a href="#faq">FAQ</a></nav>
+<a class="github" href="https://github.com/riteshyaaa/KeyBye"><svg><use href="#star"/></svg>Star on GitHub</a>
+</header>
+<main>
+<section class="hero">
+<div class="intro">
+<a class="release" href="#setup"><span></span>Available for Windows <b>→</b></a>
+<h1>Say goodbye<br>to <em>typing</em></h1>
+<p>Private voice dictation for the apps you use every day. <br>Runs on your PC, even offline. Free and open source.</p>
+<a class="download" href="./KeyBye-Setup.exe" download><svg><use href="#win"/></svg>Download for Windows</a>
+<small>Windows x64 &nbsp; · &nbsp; macOS and Android coming soon</small>
+</div>
+<div class="demo" aria-label="Animated dictation examples">
+<div class="switcher">
+<button aria-pressed="true"><span>&gt;_</span> AI prompt</button>
+<button aria-pressed="false"><span>✉</span> Email</button>
+<button aria-pressed="false"><span>✎</span> Message</button>
+</div>
+<div class="paper">
+<div class="caption"><span id="context">Ask your agent</span><button id="replay">↻ &nbsp; Replay demo</button></div>
+<p id="words">Review my changes and write tests for the new login flow.</p>
+<div class="meter" aria-hidden="true"><i></i><div id="wave"></div><time>0:04</time></div>
+</div>
+</div>
+</section>
+</main>
+</div>
+<section class="wrap split" id="features">
+<div><h2>Focus on what you want to <em>say</em></h2>
+<p>Click the floating mic to speak a message or an AI prompt. Click again and KeyBye types it at your cursor.</p></div>
+<div class="rows">
+<details open><summary>Dictate across apps</summary><p>Dictate prompts to Codex, Claude Code, and other AI tools in Windows Terminal. Use the same mic in supported text fields in your browser, OneNote, and WhatsApp.</p></details>
+<details><summary>Press once or hold to talk</summary><p>Use the floating mic or set a keyboard shortcut for toggle or push-to-talk.</p></details>
+<details><summary>Add your own words</summary><p>Help KeyBye recognize names, project terms and technical words.</p></details>
+<details><summary>Draft a private voice note</summary><p>Use <strong>Record here</strong> to capture a draft and copy it when ready. The draft clears when you quit.</p></details>
+<details><summary>Switch mics automatically</summary><p>If your preferred mic disconnects, KeyBye uses the Windows default.</p></details>
+</div>
+</section>
+<section id="privacy"><div class="wrap split">
+<div class="seal" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M50 8Q65 19 85 21V49Q85 74 50 92Q15 74 15 49V21Q35 19 50 8Z"/><path d="M32 50l12 12 24-26"/></svg></div>
+<div>
+<div class="label">Privacy first</div>
+<h2>Your voice stays <em>on your machine</em></h2>
+<p>KeyBye transcribes on your PC. It never uploads your audio or transcripts. No account, analytics or saved recordings.</p>
+<p>Dictate offline after downloading a language pack. The apps you type into handle your text under their own privacy policies.</p>
+<a href="https://github.com/riteshyaaa/KeyBye/blob/main/PRIVACY.md">Read the privacy policy ↗</a>
+</div>
+</div></section>
+<section id="languages" class="wrap">
+<div class="label">37 downloadable packs</div>
+<h2>Speak in <em>30+ languages.</em></h2>
+<p>Choose one language per recording. Download only the packs you need.</p>
+<div class="samples"><button aria-pressed="true">English</button><button lang="hi">हिन्दी</button><button lang="mr">मराठी</button><button lang="es">Español</button><button lang="fr">Français</button><button lang="ja">日本語</button></div>
+<blockquote aria-live="polite">Let’s meet tomorrow morning.</blockquote>
+<details><summary>Explore all language packs</summary><ol id="packs"><li>English, Russian, Ukrainian</li>
+<li>Spanish, Italian, Portuguese</li>
+<li>Uzbek</li>
+<li>Persian</li>
+<li>Khmer</li>
+<li>Arabic (standard + 11 dialects)</li>
+<li>Indonesian, Malay</li>
+<li>French, German</li>
+<li>Chinese (Simplified, Traditional)</li>
+<li>Turkish, Azerbaijani</li>
+<li>Hindi, Marathi, Urdu</li>
+<li>Polish, Czech, Slovak</li>
+<li>Bulgarian, Serbian, Croatian, Bosnian, Slovenian, Macedonian</li>
+<li>Korean</li>
+<li>Vietnamese</li>
+<li>Dutch, Swedish, Norwegian, Danish, Icelandic, Afrikaans</li>
+<li>Japanese (Standard, Hiragana, Katakana)</li>
+<li>Hebrew</li>
+<li>Kazakh, Kyrgyz</li>
+<li>Thai, Lao</li>
+<li>Burmese</li>
+<li>Gujarati, Bengali, Punjabi, Sinhala, Odia, Assamese</li>
+<li>Tamil, Telugu, Kannada, Malayalam</li>
+<li>Hungarian, Finnish, Estonian</li>
+<li>Romanian, Albanian</li>
+<li>Greek</li>
+<li>Georgian, Armenian</li>
+<li>Cantonese</li>
+<li>Lithuanian, Latvian</li>
+<li>Kurdish (Kurmanji, Sorani)</li>
+<li>Tatar, Bashkir</li>
+<li>Mongolian</li>
+<li>Tajik</li>
+<li>Turkmen</li>
+<li>Amharic</li>
+<li>Belarusian</li>
+<li>Bengali</li></ol></details>
+</section>
+<section class="wrap split" id="faq">
+<div><h2>Get <em>started</em></h2></div>
+<div class="rows">
+<details id="setup" open><summary>How do I install KeyBye?</summary><p>Run KeyBye-Setup.exe on Windows x64. This build is unsigned, so Windows may show a warning. Leave English checked and click Finish to download 35.3 MB from Hugging Face. Setup may also install WebView2. Once you see “Available offline”, try the floating mic.</p></details>
+<details><summary>Is there a word limit?</summary><p>No. KeyBye is free and open source under the MIT license. No subscriptions, daily quotas or sign-up.</p></details>
+<details><summary>How fast does it type?</summary><p>Recording starts from the mic or shortcut. When you stop, KeyBye finishes transcription and inserts your text. Timing depends on your PC and how long you speak.</p></details>
+<details><summary>Does it work in every field?</summary><p>KeyBye checks the focused field across Windows apps. Protected fields, elevated apps and custom editors can block insertion. Some terminal prompts hide their password status, so avoid dictating secrets.</p></details>
+<details><summary>What about macOS and Android?</summary><p>Both are coming soon. Follow the project on GitHub for release updates. Windows x64 is available today.</p></details>
+</div></section>
+<section class="end"><h2>Give your keyboard <em>a break.</em></h2>
+<a class="download" href="./KeyBye-Setup.exe" download><svg><use href="#win"/></svg>Download for Windows</a>
+<a class="github" href="https://github.com/riteshyaaa/KeyBye"><svg><use href="#star"/></svg>Star on GitHub</a>
+</section>
+<footer><a class="brand" href="./"><img src="keybye-icon.svg" width="36" height="36" alt="">KeyBye</a><a href="https://github.com/riteshyaaa/KeyBye/blob/main/LICENSE">MIT license ↗</a><a href="./SHA256SUMS.txt">Checksum</a><a href="#features">Features ↑</a></footer>
+</body></html>
