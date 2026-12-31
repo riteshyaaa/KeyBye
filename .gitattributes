@@ -1,0 +1,5 @@
+vendor/tinyasr/** -text linguist-vendored
+*.rs text eol=lf
+*.toml text eol=lf
+*.md text eol=lf
+vendor/tinyasr/** -text
