@@ -1,0 +1,44 @@
+name: Desktop checks
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libxdo-dev librsvg2-dev libasound2-dev libatspi2.0-dev libssl-dev
+      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      - run: rustup default stable
+      - run: npm ci --prefix apps/desktop
+      - run: npm run build --prefix apps/desktop
+      - run: cargo fmt --check
+      - run: cargo build --locked --release --workspace
+      - run: cargo clippy --locked --release --workspace --no-deps -- -D warnings
+      - run: cargo test --locked --release --workspace
+      - name: Test pinned language packs
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          ./target/release/typeless fetch en
+          ./target/release/typeless fetch hi
+          cargo test --release --locked --offline -p typeless-engine --test models -- --ignored
