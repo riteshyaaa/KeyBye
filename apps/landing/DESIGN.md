@@ -17,6 +17,6 @@ Homepage content and structure were reviewed through web text extracts. No refer
 
 The keyboard and coral badge in `keybye-icon.svg` serve as the header logo, footer logo, and browser tab icon. Keep the pack list aligned with `crates/engine/packs.tsv`. The sample translations illustrate the language choices.
 
-Edit the files in this folder, then follow the [README instructions](../../README.md#preview-and-deploy-the-landing-page) to refresh the preview and deployment ZIP. When adding a web asset, include it in both the copy and archive steps in `scripts/package-windows.ps1`.
+Edit the files in this folder, then follow the [deployment guide](../../docs/build-and-deploy.md#preview-and-deploy-the-landing-page) to refresh the preview and deployment ZIP. When adding a web asset, include it in both the copy and archive steps in `scripts/package-windows.ps1`.
 
 Chrome review covered 320–1920 px, full desktop and phone captures, replay, a Marathi sample, pack expansion, focus, reduced motion and installer checksum. Phone navigation was restored and the landscape lowered for legibility.
