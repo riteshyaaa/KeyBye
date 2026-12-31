@@ -1,5 +1,6 @@
 /.local/
 /models/
+/licenses/Dependencies.txt
 target/
 vendor/tinyasr/Cargo.lock
 *.wav
