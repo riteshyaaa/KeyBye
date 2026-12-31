@@ -36,7 +36,14 @@ Windows is the primary development platform. macOS and Linux desktop behavior st
 
 ## Contributing
 
-Read the [contribution guide](CONTRIBUTING.md) for development and testing guidance. Run these commands from the repository root.
+Install Git, then open PowerShell in the folder where you want to keep the project. Clone KeyBye and enter the project folder.
+
+```powershell
+git clone https://github.com/riteshyaaa/KeyBye.git
+Set-Location KeyBye
+```
+
+Run the commands below from the `KeyBye` folder. For development and testing guidance, read the [contribution guide](CONTRIBUTING.md).
 
 ### Build the Windows app
 
