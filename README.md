@@ -26,13 +26,33 @@ See the [privacy policy](PRIVACY.md) for local storage and supported input detai
 
 ## Get started on Windows
 
-Run **KeyBye-Setup.exe** from the Windows download page. Leave the English setup option checked and click **Finish**. KeyBye downloads and verifies 35.3 MB of speech files on a fresh install. Once **Available offline** appears, click in a text field and use the floating microphone. To choose another language, open **Languages**. If setup is interrupted, choose **Retry** or resume from **Languages**.
+Run **KeyBye-Setup.exe** from the Windows download page or from `dist/landing/` after packaging. Leave the English setup option checked and click **Finish**. KeyBye downloads and verifies 35.3 MB of speech files on a fresh install. Once **Available offline** appears, click in a text field and use the floating microphone. To choose another language, open **Languages**. If setup is interrupted, choose **Retry** or resume from **Languages**.
 
 ### Build the installer and download page
 
-On a Windows x64 build machine with the tools below, run `powershell -ExecutionPolicy Bypass -File scripts/package-windows.ps1` from the repository root. The **Windows installer and landing page** GitHub Actions workflow produces the same files on demand.
+On a Windows x64 build machine with the tools below, run this from the repository root.
 
-Publish the contents of `dist/landing/` together on a static host that serves .exe files, or upload `dist/KeyBye-site.zip` to a host that extracts ZIPs. The download button uses a relative URL. The installer is unsigned and installs for the current user. Setup may also download WebView2 if missing.
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/package-windows.ps1
+```
+
+The script creates the site at `dist/landing/` and the deployment archive at `dist/KeyBye-site.zip`, both inside the repository folder. In File Explorer, open the repository, then open **dist** to find **KeyBye-site.zip**. You can also run the **Windows installer and landing page** workflow in GitHub Actions and download its **KeyBye-site** artifact.
+
+### Preview and deploy the landing page
+
+Edit the source files in [apps/landing](apps/landing/). If you already built the installer locally, refresh the site and ZIP with the following command.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/package-windows.ps1 -SkipBuild
+```
+
+To preview the packaged site with Python installed, run the command below and open [the local preview](http://127.0.0.1:8765/).
+
+```powershell
+python -m http.server 8765 --bind 127.0.0.1 --directory dist/landing
+```
+
+For deployment, extract `dist/KeyBye-site.zip` and upload its contents to the site root on a static host that serves `.exe` files. Keep `KeyBye-Setup.exe` beside `index.html` so the download button works. The installer is unsigned, installs for the current user, and may download WebView2 if needed.
 
 ### Build from source
 
