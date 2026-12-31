@@ -1,0 +1,11 @@
+/.local/
+/models/
+target/
+vendor/tinyasr/Cargo.lock
+*.wav
+*.pcm
+*.pdb
+node_modules/
+dist/
+.env
+/apps/desktop/src-tauri/gen/
