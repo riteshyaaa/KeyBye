@@ -20,9 +20,18 @@ import {
 } from "lucide-react";
 import "./style.css";
 
-type Prefs = {
+import { DraftText, Vocabulary } from "./Vocabulary";
+
+export type Prefs = {
+  replacements: string;
+  spelling: boolean;
+  developer: boolean;
+  contextual: boolean;
+  grammar: boolean;
   language: string;
   device: string;
+  noise_reduction: boolean;
+  clean_text: boolean;
   shortcut: string;
   note_key: string;
   hold: boolean;
@@ -57,6 +66,7 @@ function App() {
   const [system, setSystem] = useState("");
   const [activeInput, setActiveInput] = useState("");
   const [progress, setProgress] = useState<[number, number]>();
+  const [grammarReady, setGrammarReady] = useState(false);
   const [retry, setRetry] = useState("");
   useEffect(() => {
     if (!fetching) return;
@@ -104,6 +114,7 @@ function App() {
         ),
       );
       invoke<string>("desktop_env").then(setSystem).catch(error);
+      invoke<boolean>("grammar_installed").then(setGrammarReady).catch(error);
       invoke<Prefs>("preferences")
         .then((p) => {
           set(p);
@@ -177,7 +188,8 @@ function App() {
     say("");
     try {
       await invoke("download", { language: lang });
-      await refresh();
+      if (lang === "grammar") setGrammarReady(true);
+      else await refresh();
       say("Download verified");
     } catch (e) {
       setRetry(lang);
@@ -272,14 +284,11 @@ function App() {
                       Clear
                     </button>
                   </div>
-                  <textarea
-                    readOnly
-                    spellCheck={false}
-                    aria-label="Transcription"
-                    onFocus={(e) => e.target.select()}
-                    value={text}
-                  />
-                  <small>Select text and press Ctrl+C to copy.</small>
+                  <DraftText key={text} text={text} learn={(rule) => {
+                    update({ replacements: [prefs.replacements.trimEnd(), rule].filter(Boolean).join("\n") });
+                    go(2);
+                    say("Review your replacement and save changes");
+                  }} />
                 </div>
               )}
               {latency !== undefined && (
@@ -447,22 +456,9 @@ function App() {
             </>
           )}
           {page === 2 && (
-            <>
-              <p>
-                Give TinyASR a hint about names, technical terms and unusual
-                spellings. Add one phrase per line.
-              </p>
-              <textarea
-                aria-label="Custom vocabulary"
-                spellCheck={false}
-                autoComplete="off"
-                className="terms"
-                placeholder={"PostgreSQL\nKubernetes"}
-                value={prefs.terms}
-                onChange={(e) => update({ terms: e.target.value })}
-              />
-              <small>Saved locally. Recognition may still vary.</small>
-            </>
+            <Vocabulary prefs={prefs} update={update}
+              grammarReady={grammarReady} windows={system === "windows"}
+              downloading={!!fetching} download={() => download("grammar")} />
           )}
           {page === 3 && (
             <>
@@ -486,6 +482,29 @@ function App() {
               <small>
                 If your preferred microphone is unavailable, KeyBye uses the
                 system default and checks again on the next recording.
+              </small>
+              <label>
+                Reduce background noise
+                <input
+                  type="checkbox"
+                  checked={prefs.noise_reduction}
+                  onChange={(e) => update({ noise_reduction: e.target.checked })}
+                />
+              </label>
+              <small>Reduces rumble and quiet background sounds. Turn off if soft words are missed.</small>
+              <label>
+                Transcription mode
+                <select
+                  value={prefs.clean_text ? "clean" : "raw"}
+                  onChange={(e) => update({ clean_text: e.target.value === "clean" })}
+                >
+                  <option value="raw">Raw</option>
+                  <option value="clean">Clean</option>
+                </select>
+              </label>
+              <small>
+                Clean removes English fillers like “um” and simple repeats like
+                “the the”. Vocabulary rules and local correction work independently of Clean.
               </small>
               <label>
                 Global shortcut
@@ -582,7 +601,7 @@ function App() {
               <h2>What stays local</h2>
               <p>
                 Audio is processed in memory. KeyBye saves preferences,
-                vocabulary and downloaded packs. It keeps no transcription
+                vocabulary, saved replacements and downloaded packs. It keeps no transcription
                 history. Clear any draft before leaving this computer.
               </p>
               <h2>Where text goes</h2>
