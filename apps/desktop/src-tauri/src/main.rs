@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 mod audio;
 mod widget;
+use keybye_engine::grammar::{self, Grammar};
 use keybye_engine::{Tiny, catalog, for_language, vad};
 use keybye_target as platform;
 use serde::{Deserialize, Serialize};
@@ -23,9 +24,23 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 struct Prefs {
     language: String,
     device: String,
+    #[serde(default)]
+    noise_reduction: bool,
+    #[serde(default)]
+    clean_text: bool,
     shortcut: String,
     hold: bool,
     terms: String,
+    #[serde(default)]
+    replacements: String,
+    #[serde(default)]
+    developer: bool,
+    #[serde(default)]
+    spelling: bool,
+    #[serde(default)]
+    contextual: bool,
+    #[serde(default)]
+    grammar: bool,
     dark: bool,
     enabled: bool,
     #[serde(default)]
@@ -33,14 +48,73 @@ struct Prefs {
     startup: bool,
 }
 
+impl Prefs {
+    fn vocabulary(&self) -> anyhow::Result<keybye_engine::Vocabulary> {
+        keybye_engine::Vocabulary::new(
+            &self.terms,
+            &self.replacements,
+            self.developer,
+            self.spelling,
+        )
+    }
+
+    fn format(&self, vocab: &keybye_engine::Vocabulary, text: &str) -> String {
+        vocab.format(text, &self.language, self.clean_text, self.contextual)
+    }
+}
+
+#[tauri::command]
+fn grammar_installed(app: AppHandle) -> bool {
+    cfg!(windows) && grammar::installed(&root(&app))
+}
+
+fn correct(
+    app: &AppHandle,
+    prefs: &Prefs,
+    vocab: &keybye_engine::Vocabulary,
+    text: &str,
+) -> anyhow::Result<String> {
+    if !prefs.grammar || prefs.language != "en" {
+        return Ok(text.to_owned());
+    }
+    let state = app.state::<State>();
+    let mut model = state
+        .grammar
+        .lock()
+        .map_err(|_| anyhow::anyhow!("Restart KeyBye"))?;
+    model.load(&root(app))?;
+    model.correct(text, vocab)
+}
+
+#[tauri::command]
+async fn preview_dictation(app: AppHandle, prefs: Prefs, text: String) -> Result<String, String> {
+    if text.len() > 4096 {
+        return Err("Preview up to 4096 bytes".into());
+    }
+    let vocab = prefs.vocabulary().map_err(|e| e.to_string())?;
+    let formatted = prefs.format(&vocab, &text);
+    tauri::async_runtime::spawn_blocking(move || {
+        correct(&app, &prefs, &vocab, &formatted).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 impl Default for Prefs {
     fn default() -> Self {
         Self {
             language: "en".into(),
             device: String::new(),
+            noise_reduction: false,
+            clean_text: false,
             shortcut: "Ctrl+Alt+D".into(),
             hold: false,
             terms: String::new(),
+            replacements: String::new(),
+            developer: false,
+            spelling: false,
+            contextual: false,
+            grammar: false,
             dark: false,
             enabled: false,
             note_key: String::new(),
@@ -53,6 +127,7 @@ impl Default for Prefs {
 struct State {
     prefs: Mutex<Prefs>,
     engine: Mutex<Tiny>,
+    grammar: Mutex<Grammar>,
     busy: AtomicBool,
     stop: AtomicBool,
     downloading: AtomicBool,
@@ -200,12 +275,7 @@ fn save_preferences(app: &AppHandle, prefs: Prefs) -> Result<(), String> {
     if state.busy.load(Ordering::Acquire) {
         return Err("Stop recording first".into());
     }
-    if prefs.terms.len() > 32768
-        || prefs.terms.lines().count() > 512
-        || prefs.terms.lines().any(|s| s.len() > 256)
-    {
-        return Err("Use up to 512 phrases, 256 bytes per phrase and 32 KiB total.".into());
-    }
+    prefs.vocabulary().map_err(|e| e.to_string())?;
     let pack = for_language(&prefs.language).map_err(|e| e.to_string())?;
     if prefs.enabled || !prefs.note_key.is_empty() {
         if desktop_env() == "wayland" {
@@ -270,6 +340,9 @@ fn save_preferences(app: &AppHandle, prefs: Prefs) -> Result<(), String> {
     for &key in previous.iter().filter(|k| !next.contains(k)) {
         let _ = app.global_shortcut().unregister(key);
     }
+    if !prefs.grammar || prefs.language != "en" {
+        *state.grammar.lock().map_err(|_| "Restart KeyBye")? = Grammar::default();
+    }
     *state.prefs.lock().unwrap() = prefs;
     let _ = app.emit_to("meter", "bindings-changed", ());
     Ok(())
@@ -305,26 +378,38 @@ fn installer_setup() -> bool {
 
 #[tauri::command]
 fn download_progress(app: AppHandle, language: String) -> Result<(u64, u64), String> {
-    let pack = for_language(&language).map_err(|e| e.to_string())?;
-    let dir = root(&app);
+    let files = if language == "grammar" {
+        grammar::FILES.to_vec()
+    } else {
+        vec![vad(), for_language(&language).map_err(|e| e.to_string())?]
+    };
+    let mut dir = root(&app);
+    if language == "grammar" {
+        dir = dir.join("grammar");
+    }
     let mut bytes = 0;
-    for p in [vad(), pack] {
+    let mut total = 0;
+    for p in files {
+        total += p.size;
         let path = dir.join(p.file);
         let file = fs::metadata(path.with_extension("gz.part")).or_else(|_| fs::metadata(path));
         bytes += file.map_or(0, |m| m.len().min(p.size));
     }
-    Ok((bytes, vad().size + pack.size))
+    Ok((bytes, total))
 }
 
 #[tauri::command]
 async fn download(app: AppHandle, language: String) -> Result<(), String> {
-    let pack = for_language(&language).map_err(|e| e.to_string())?;
     let state = app.state::<State>();
     if state.downloading.swap(true, Ordering::AcqRel) {
         return Err("A download is already running".into());
     }
     let dir = root(&app);
     let res = tauri::async_runtime::spawn_blocking(move || {
+        if language == "grammar" && cfg!(windows) {
+            return keybye_download::fetch_grammar(&dir);
+        }
+        let pack = for_language(&language)?;
         for p in [vad(), pack] {
             keybye_download::fetch(&dir, p)?;
         }
@@ -474,6 +559,8 @@ fn main() {
             widget::widget_open,
             preferences,
             configure,
+            preview_dictation,
+            grammar_installed,
             devices,
             packs,
             installer_setup,
