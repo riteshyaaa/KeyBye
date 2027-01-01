@@ -1,5 +1,5 @@
 use anyhow::{Result, bail, ensure};
-use keybye_capture::{Converter, record};
+use keybye_capture::{Converter, Levels, NoiseFilter, record};
 use keybye_download::fetch;
 use keybye_engine::{RATE, Recognizer, Stream, Tiny, catalog, for_language, vad};
 use std::{
@@ -12,6 +12,8 @@ const HELP: &str = "KeyBye  ·  Offline voice typing
 
   keybye list
   keybye fetch LANG             Download or resume a verified pack and VAD
+  keybye fetch grammar          Download optional English neural grammar (Windows)
+  keybye correct en             Correct text from stdin, one line at a time
   keybye devices
   keybye meter SECONDS          Microphone level only
   keybye wav LANG FILE          Transcribe a PCM WAV
@@ -19,22 +21,45 @@ const HELP: &str = "KeyBye  ·  Offline voice typing
 
 KEYBYE_MODELS selects the model directory (default ./models).
 KEYBYE_MIC selects a device by name. KEYBYE_TERMS selects a UTF-8
-file with one vocabulary phrase per line. KEYBYE_PREVIEW=1 shows partials.";
+file with one vocabulary phrase per line. KEYBYE_PREVIEW=1 shows partials.
+KEYBYE_DENOISE=1 reduces rumble and quiet background noise.
+KEYBYE_GRAMMAR=1 enables neural English correction on Windows.
+KEYBYE_CLEAN=1 removes simple English fillers and repeats in final text.
+KEYBYE_REPLACEMENTS reads a UTF-8 file of phrase => spelling rules.
+Set KEYBYE_SPELLING, KEYBYE_DEVELOPER or KEYBYE_CONTEXTUAL to 1 to enable
+preferred spellings, developer terms or English word-choice correction.";
 
-fn wav(path: &str, stream: &mut dyn Stream) -> Result<usize> {
+struct Input<'a> {
+    stream: &'a mut dyn Stream,
+    filter: Option<NoiseFilter>,
+    preview: bool,
+}
+
+impl Input<'_> {
+    fn feed(&mut self, pcm: &[f32]) -> Result<()> {
+        let mut filtered;
+        let audio = if let Some(filter) = &mut self.filter {
+            filtered = pcm.to_vec();
+            filter.apply(&mut filtered);
+            &filtered[..]
+        } else {
+            pcm
+        };
+        if let Some(text) = self.stream.push(audio)?
+            && self.preview
+        {
+            eprintln!("{text}");
+        }
+        Ok(())
+    }
+}
+
+fn wav(path: &str, speech: &mut Input<'_>) -> Result<usize> {
     let mut reader = hound::WavReader::open(path)?;
     let spec = reader.spec();
     let mut rate = Converter::new(spec.sample_rate)?;
     let n = spec.channels as usize;
     ensure!((1..=32).contains(&n), "Invalid channel count");
-    let mut feed = |data: &[f32]| -> Result<()> {
-        if let Some(text) = stream.push(data)?
-            && env::var("KEYBYE_PREVIEW").as_deref() == Ok("1")
-        {
-            eprintln!("{text}")
-        }
-        Ok(())
-    };
     let mut samples = 0;
     let mut chunk = Vec::with_capacity(2048);
     let mut value = 0.;
@@ -57,7 +82,7 @@ fn wav(path: &str, stream: &mut dyn Stream) -> Result<usize> {
             value = 0.;
             if chunk.len() == 2048 {
                 let pcm = rate.push(&chunk);
-                feed(&pcm)?;
+                speech.feed(&pcm)?;
                 samples += pcm.len();
                 chunk.clear();
             }
@@ -66,14 +91,14 @@ fn wav(path: &str, stream: &mut dyn Stream) -> Result<usize> {
     ensure!(index == 0, "Incomplete WAV frame");
     let mut pcm = rate.push(&chunk);
     pcm.extend(rate.flush());
-    feed(&pcm)?;
+    speech.feed(&pcm)?;
     Ok(samples + pcm.len())
 }
 
-fn mic(seconds: &str, mut stream: Option<&mut dyn Stream>) -> Result<usize> {
+fn mic(seconds: &str, mut stream: Option<&mut Input<'_>>) -> Result<usize> {
     let duration = Duration::from_secs(seconds.parse()?);
     ensure!(!duration.is_zero(), "Enter a positive duration");
-    let mut peak = 0f32;
+    let mut levels = Levels::default();
     eprintln!("● MICROPHONE ON  ·  {seconds} s  ·  Ctrl+C to stop");
     let start = Instant::now();
     let result = record(
@@ -81,15 +106,9 @@ fn mic(seconds: &str, mut stream: Option<&mut dyn Stream>) -> Result<usize> {
         || start.elapsed() >= duration,
         |pcm| {
             if let Some(s) = &mut stream {
-                if let Some(text) = s.push(pcm)?
-                    && env::var("KEYBYE_PREVIEW").as_deref() == Ok("1")
-                {
-                    eprintln!("{text}")
-                }
+                s.feed(pcm)?;
             } else {
-                for v in pcm {
-                    peak = peak.max(v.abs());
-                }
+                levels.observe(pcm);
             }
             Ok(())
         },
@@ -97,9 +116,9 @@ fn mic(seconds: &str, mut stream: Option<&mut dyn Stream>) -> Result<usize> {
     eprintln!("Microphone off");
     if stream.is_none() {
         eprintln!(
-            "{} samples, peak {:.1} dBFS",
+            "{} samples. {}",
             result.as_ref().copied().unwrap_or(0),
-            20. * peak.log10()
+            levels.report()
         );
     }
     result
@@ -132,6 +151,18 @@ fn main() -> Result<()> {
                 );
             }
         }
+        ["fetch", "grammar"] => {
+            ensure!(cfg!(windows), "Grammar requires Windows");
+            keybye_download::fetch_grammar(root)?;
+        }
+        ["correct", "en"] => {
+            let mut grammar = keybye_engine::grammar::Grammar::default();
+            grammar.load(root)?;
+            let vocab = keybye_engine::Vocabulary::default();
+            for line in std::io::stdin().lines() {
+                println!("{}", grammar.correct(&line?, &vocab)?);
+            }
+        }
         ["fetch", lang] => {
             let pack = for_language(lang)?;
             fetch(root, vad())?;
@@ -146,15 +177,20 @@ fn main() -> Result<()> {
             ensure!(mic(secs, None)? > 0, "No microphone samples received");
         }
         [mode @ ("mic" | "wav"), lang, arg] => {
-            let terms = env::var_os("KEYBYE_TERMS")
-                .map(fs::read_to_string)
-                .transpose()?
-                .unwrap_or_default();
-            let phrases: Vec<_> = terms
-                .lines()
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .collect();
+            let file = |name: &str| {
+                env::var_os(name)
+                    .map(fs::read_to_string)
+                    .transpose()
+                    .map(Option::unwrap_or_default)
+            };
+            let enabled = |name: &str| env::var(name).as_deref() == Ok("1");
+            let vocabulary = keybye_engine::Vocabulary::new(
+                &file("KEYBYE_TERMS")?,
+                &file("KEYBYE_REPLACEMENTS")?,
+                enabled("KEYBYE_DEVELOPER"),
+                enabled("KEYBYE_SPELLING"),
+            )?;
+            let phrases = vocabulary.hints();
             let init = Instant::now();
             let mut engine = Tiny::default();
             engine.load(root, lang)?;
@@ -165,14 +201,33 @@ fn main() -> Result<()> {
                 engine.languages()
             );
             let start = Instant::now();
+            let mut input = Input {
+                stream: &mut *stream,
+                filter: (env::var("KEYBYE_DENOISE").as_deref() == Ok("1"))
+                    .then(NoiseFilter::default),
+                preview: env::var("KEYBYE_PREVIEW").as_deref() == Ok("1"),
+            };
             let count = if *mode == "wav" {
-                wav(arg, &mut *stream)?
+                wav(arg, &mut input)?
             } else {
-                mic(arg, Some(&mut *stream))?
+                mic(arg, Some(&mut input))?
             };
             ensure!(count > 0, "No audio received");
             let stop = Instant::now();
             let result = stream.finish();
+            let result = vocabulary.format(
+                &result,
+                lang,
+                enabled("KEYBYE_CLEAN"),
+                enabled("KEYBYE_CONTEXTUAL"),
+            );
+            let result = if enabled("KEYBYE_GRAMMAR") && lang.eq_ignore_ascii_case("en") {
+                let mut grammar = keybye_engine::grammar::Grammar::default();
+                grammar.load(root)?;
+                grammar.correct(&result, &vocabulary)?
+            } else {
+                result
+            };
             let elapsed = start.elapsed().as_secs_f64();
             let duration = count as f64 / RATE as f64;
             eprintln!(
