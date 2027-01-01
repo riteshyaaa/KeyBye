@@ -2,6 +2,26 @@ use anyhow::{Context, Result, ensure};
 use keybye_engine::{Pack, REVISION};
 use std::{fs, path::Path, process::Command};
 pub fn fetch(root: &Path, p: Pack) -> Result<()> {
+    let url = format!(
+        "https://huggingface.co/TelegramMessenger/TinyASR/resolve/{REVISION}/models/{}",
+        p.file
+    );
+    fetch_file(root, p, &url)
+}
+
+pub fn fetch_grammar(root: &Path) -> Result<()> {
+    use keybye_engine::grammar::{FILES, REVISION};
+    for p in FILES {
+        let url = format!(
+            "https://huggingface.co/proofbird/gector-bert-en/resolve/{REVISION}/{}",
+            p.file
+        );
+        fetch_file(&root.join("grammar"), p, &url)?;
+    }
+    Ok(())
+}
+
+fn fetch_file(root: &Path, p: Pack, url: &str) -> Result<()> {
     fs::create_dir_all(root)?;
     let dest = root.join(p.file);
     if p.verify(&dest).is_ok() {
@@ -13,10 +33,6 @@ pub fn fetch(root: &Path, p: Pack) -> Result<()> {
         fs::remove_file(&part)?;
     }
     if p.verify(&part).is_err() {
-        let url = format!(
-            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/{REVISION}/models/{}",
-            p.file
-        );
         eprintln!("Downloading {} ({} bytes). Ctrl+C pauses.", p.file, p.size);
         #[cfg(windows)]
         let mut command = {
