@@ -1,6 +1,8 @@
 //! Offline dictation. Model downloads and hardware access live outside this crate.
+mod cleanup;
 mod packs;
 use anyhow::{Result, ensure};
+pub use cleanup::clean_dictation;
 pub use packs::*;
 use std::{path::Path, time::Instant};
 use tinyasr::{Event, Models, Options, Session, Word};
