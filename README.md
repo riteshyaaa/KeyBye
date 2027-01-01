@@ -22,13 +22,22 @@ See the [privacy policy](PRIVACY.md) for local storage and supported input detai
 | Automatic microphone selection | Use your preferred microphone when available and the system default when it’s disconnected. |
 | Voice notes | Review and copy a local draft when you want to decide where the text goes. |
 | Language packs | Choose from English, Hindi, Marathi, Russian, Ukrainian, Urdu, and other languages shown in the app. |
-| Custom vocabulary | Give the recognizer hints for names and technical terms. |
+| Personal vocabulary | Add names as hints, keep preferred capitalization, or replace a phrase such as `key buy => KeyBye`. Select words in a local draft and choose **Teach KeyBye** to review a new rule. |
+| Developer dictation | Format terms like GitHub and TypeScript. In English, say **snake case user ID** to type `user_id`. |
+| Quick word correction | Resolve common English mix-ups like **send** and **sender** with bundled examples. |
+| Neural grammar (Windows) | Check English grammar offline with an optional 438 MB pack. Try **She have a question** in the Vocabulary preview. |
+| Audio quality | Use **Test input** to check for clipping or low volume. Enable **Reduce background noise** in Preferences for rumble and quiet background sounds. |
+| Speech cleanup | Choose **Clean** in Preferences to remove common English fillers and accidental repeats. **Raw** skips cleanup. Vocabulary and correction settings apply separately. |
 
 ## Get started on Windows
 
 1. Open the [KeyBye website](https://keybye.vercel.app/), click **Download for Windows**, and run **KeyBye-Setup.exe**.
 2. Click **Finish** with English setup selected to download 35.3 MB of speech files. For another language, open **Languages** in KeyBye.
 3. Once **Available offline** appears, click a text field and start dictating with the floating mic.
+
+### Optional English grammar
+
+Open **Vocabulary**, choose **Download pack** under **Neural grammar for English**, then enable **Use neural grammar** and save. Windows needs ONNX Runtime 1.17 or newer in its system directory. The first check loads the model into memory. Grammar can change correct text, so use **Record here** when exact wording matters. See the [accuracy checks and limitations](docs/verification.md#neural-grammar-and-human-speech).
 
 ## Platform status
 
@@ -63,6 +72,8 @@ cargo build --release --locked -p keybye
 .\target\release\keybye.exe fetch en
 .\target\release\keybye.exe mic en 8
 ```
+
+See [speech quality checks](docs/verification.md#speech-quality-checks) to measure word and character errors locally.
 
 ### Package the website and installer
 
