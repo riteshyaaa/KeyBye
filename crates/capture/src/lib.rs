@@ -1,9 +1,11 @@
 //! Capture is opt-in. The caller must show an indicator before calling record.
+mod quality;
 use anyhow::{Context, Result, bail, ensure};
 use cpal::{
     FromSample, Sample, SampleFormat, SizedSample, StreamConfig,
     traits::{DeviceTrait, HostTrait, StreamTrait},
 };
+pub use quality::{Levels, NoiseFilter};
 use std::{
     sync::{
         Arc,
