@@ -1,5 +1,8 @@
 //! Offline dictation. Model downloads and hardware access live outside this crate.
 mod cleanup;
+mod correction;
+mod dictation;
+pub use dictation::Vocabulary;
 mod packs;
 use anyhow::{Result, ensure};
 pub use cleanup::clean_dictation;
