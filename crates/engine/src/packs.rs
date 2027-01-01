@@ -41,7 +41,7 @@ pub fn for_language(lang: &str) -> Result<Pack> {
         .context("Unknown language. See keybye list for exact codes")
 }
 impl Pack {
-    fn checked(&self, path: &Path) -> Result<Vec<u8>> {
+    pub(crate) fn checked(&self, path: &Path) -> Result<Vec<u8>> {
         let file = File::open(path)
             .with_context(|| format!("Missing {}. Run keybye fetch LANGUAGE", self.file))?;
         ensure!(

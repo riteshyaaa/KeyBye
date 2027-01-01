@@ -2,6 +2,7 @@
 mod cleanup;
 mod correction;
 mod dictation;
+pub mod grammar;
 pub use dictation::Vocabulary;
 mod packs;
 use anyhow::{Result, ensure};
