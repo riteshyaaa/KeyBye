@@ -47,13 +47,17 @@
 </div>
 <section class="wrap split" id="features">
 <div><h2>Focus on what you want to <em>say</em></h2>
-<p>Click the floating mic to speak a message or an AI prompt. Click again and KeyBye types it at your cursor.</p></div>
+<p>Click the floating mic, speak your prompt, then click again. KeyBye types at your cursor so you can review before sending.</p>
+<p><strong>Try developer dictation</strong><br>Say “snake case user ID” to type <code>user_id</code>. Say “camel case user ID” for <code>userId</code>.</p></div>
 <div class="rows">
 <details open><summary>Dictate across apps</summary><p>Dictate prompts to Codex, Claude Code, and other AI tools in Windows Terminal. Use the same mic in supported text fields in your browser, OneNote, and WhatsApp.</p></details>
 <details><summary>Press once or hold to talk</summary><p>Use the floating mic or set a keyboard shortcut for toggle or push-to-talk.</p></details>
-<details><summary>Add your own words</summary><p>Help KeyBye recognize names, project terms and technical words.</p></details>
+<details><summary>Teach KeyBye your vocabulary</summary><p>Select a phrase in a draft and choose <strong>Teach KeyBye</strong>. Save a rule like “key buy” → “KeyBye” for future dictation. Your rules stay on your PC.</p></details>
+<details><summary>Dictate code and technical terms</summary><p>Turn on developer dictation for names like GitHub, TypeScript and Node.js. Speak a single identifier in English using camel, Pascal, snake or kebab case.</p></details>
+<details><summary>Clean up fillers and repeated words</summary><p>Choose <strong>Clean</strong> to remove common English fillers like “um” and repeats like “the the”. Choose <strong>Raw</strong> to skip cleanup.</p></details>
+<details><summary>Check English grammar offline</summary><p>With the optional grammar pack, KeyBye can turn “She have a question” into “She has a question”. Preview your own examples in <strong>Vocabulary</strong>.</p></details>
 <details><summary>Draft a private voice note</summary><p>Use <strong>Record here</strong> to capture a draft and copy it when ready. The draft clears when you quit.</p></details>
-<details><summary>Switch mics automatically</summary><p>If your preferred mic disconnects, KeyBye uses the Windows default.</p></details>
+<details><summary>Check your mic and reduce noise</summary><p>Test your input level and reduce low rumble or quiet background noise in Preferences. If your preferred mic is unavailable when you start, KeyBye tries the Windows default.</p></details>
 </div>
 </section>
 <section id="privacy"><div class="wrap split">
@@ -114,6 +118,7 @@
 <div><h2>Get <em>started</em></h2></div>
 <div class="rows">
 <details id="setup" open><summary>How do I install KeyBye?</summary><p>Run KeyBye-Setup.exe on Windows x64. This build is unsigned, so Windows may show a warning. Leave English checked and click Finish to download 35.3 MB from Hugging Face. Setup may also install WebView2. Once you see “Available offline”, try the floating mic.</p></details>
+<details><summary>Do I need the AI grammar pack?</summary><p>No. English dictation works with the 35.3 MB speech download. For an optional English grammar check, open <strong>Vocabulary</strong>, download the 438 MB pack and enable <strong>Use neural grammar</strong>. It runs locally and can make mistakes. Leave it off for exact wording.</p></details>
 <details><summary>Is there a word limit?</summary><p>No. KeyBye is free and open source under the MIT license. No subscriptions, daily quotas or sign-up.</p></details>
 <details><summary>How fast does it type?</summary><p>Recording starts from the mic or shortcut. When you stop, KeyBye finishes transcription and inserts your text. Timing depends on your PC and how long you speak.</p></details>
 <details><summary>Does it work in every field?</summary><p>KeyBye checks the focused field across Windows apps. Protected fields, elevated apps and custom editors can block insertion. Some terminal prompts hide their password status, so avoid dictating secrets.</p></details>
